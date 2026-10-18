@@ -1,0 +1,25 @@
+# Local stack for Demo 1. Each component adds its own service here in its PR.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: spotter
+      POSTGRES_PASSWORD: spotter
+      POSTGRES_DB: spotter
+    ports: ["5432:5432"]
+    volumes: [db-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U spotter"]
+      interval: 2s
+      retries: 20
+
+  # S3-compatible object storage for snapshots (S3 or Supabase Storage when deployed).
+  storage:
+    image: chrislusf/seaweedfs:3.80
+    command: server -s3 -dir=/data -volume.max=5
+    ports: ["8333:8333"]
+    volumes: [storage-data:/data]
+
+volumes:
+  db-data:
+  storage-data:
