@@ -20,6 +20,21 @@ services:
     ports: ["8333:8333"]
     volumes: [storage-data:/data]
 
+  mediamtx:
+    image: bluenviron/mediamtx:1.9.3
+    volumes: [./media/mediamtx.yml:/mediamtx.yml:ro]
+    ports: ["8554:8554"]
+
+  # Loops a drone clip as a live stream. A real drone replaces this service.
+  replay:
+    image: linuxserver/ffmpeg:7.1.1
+    depends_on: [mediamtx]
+    restart: unless-stopped
+    volumes: [./data/footage:/footage:ro]
+    command: >
+      -re -stream_loop -1 -i /footage/${CLIP:-okutama-2.1.1-1080p.mp4}
+      -an -c:v copy -f rtsp -rtsp_transport tcp rtsp://mediamtx:8554/drone1
+
 volumes:
   db-data:
   storage-data:
