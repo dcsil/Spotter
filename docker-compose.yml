@@ -6,7 +6,8 @@ services:
       POSTGRES_USER: spotter
       POSTGRES_PASSWORD: spotter
       POSTGRES_DB: spotter
-    ports: ["5432:5432"]
+    # Set POSTGRES_PORT if a local Postgres already uses 5432 (and match DATABASE_URL).
+    ports: ["${POSTGRES_PORT:-5432}:5432"]
     volumes: [db-data:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U spotter"]
