@@ -38,6 +38,16 @@ services:
       db: { condition: service_healthy }
       storage: { condition: service_started }
 
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # Browser calls the API on the host, not the compose network.
+        VITE_API_URL: http://localhost:8000
+    ports: ["5173:80"]
+    depends_on:
+      backend: { condition: service_started }
+
   mediamtx:
     image: bluenviron/mediamtx:1.9.3
     volumes: [./media/mediamtx.yml:/mediamtx.yml:ro]
