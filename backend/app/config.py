@@ -18,6 +18,14 @@ class Settings(BaseSettings):
     s3_secret_access_key: SecretStr | None = None
     s3_bucket: str = "spotter-snapshots"
 
+    # Login and the worker key are refused until these are set.
+    supervisor_email: str = "supervisor@spotter.dev"
+    supervisor_password: SecretStr | None = None
+    supervisor_name: str = "Supervisor"
+    jwt_secret: SecretStr | None = None
+    worker_api_key: SecretStr | None = None
+    cors_origins: list[str] = ["http://localhost:5173"]
+
     @field_validator("database_url")
     @classmethod
     def use_psycopg_driver(cls, url: str) -> str:
