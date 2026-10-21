@@ -1,0 +1,120 @@
+import json
+import logging
+import queue
+import threading
+import time
+import uuid
+from datetime import UTC, datetime
+
+import cv2
+import httpx
+import numpy as np
+
+from worker.breach import Breach
+from worker.detector import MODEL_VERSION
+
+log = logging.getLogger(__name__)
+# About a minute of retries covers an API restart. Sending is in the background, so this never blocks watching.
+RETRY_DELAYS_S = (1, 2, 4, 8, 15, 30)
+
+
+def build_event(
+    *,
+    breach: Breach,
+    track_id: int,
+    event_id: str,
+    drone_id: str,
+    video_session_id: str,
+    captured_at: datetime,
+    media_time_s: float | None,
+) -> dict:
+    return {
+        "schema_version": "1.0",
+        "detection_id": f"det_{uuid.uuid4().hex}",
+        "event_id": event_id,
+        "drone_id": drone_id,
+        "video_session_id": video_session_id,
+        "zone_id": breach.zone.id,
+        "track_id": track_id,
+        "type": "zone_breach",
+        "confidence": round(breach.track.confidence, 4),
+        "captured_at": captured_at.isoformat(),
+        "inferred_at": datetime.now(UTC).isoformat(),
+        "media_time_s": None if media_time_s is None else round(media_time_s, 3),
+        "model_version": MODEL_VERSION,
+        "bbox": [round(v, 1) for v in breach.track.box],
+    }
+
+
+def annotate(image: np.ndarray, breach: Breach) -> np.ndarray:
+    """Zone outline and the person's box. No face crops or identity features."""
+    out = image.copy()
+    h, w = out.shape[:2]
+    pts = np.array([[x * w, y * h] for x, y in breach.zone.polygon], dtype=np.int32)
+    cv2.polylines(out, [pts], isClosed=True, color=(0, 0, 255), thickness=3)
+    x1, y1, x2, y2 = (int(v) for v in breach.track.box)
+    cv2.rectangle(out, (x1, y1), (x2, y2), (0, 255, 255), 3)
+    return out
+
+
+def encode_snapshot(image: np.ndarray, breach: Breach) -> bytes | None:
+    ok, jpeg = cv2.imencode(".jpg", annotate(image, breach), [cv2.IMWRITE_JPEG_QUALITY, 80])
+    return jpeg.tobytes() if ok else None
+
+
+def send(api: httpx.Client, event: dict, jpeg: bytes | None) -> bool:
+    """Same detection_id on every attempt, so the API drops duplicates."""
+    files = {"snapshot": ("frame.jpg", jpeg, "image/jpeg")} if jpeg else None
+    for attempt, delay in enumerate((*RETRY_DELAYS_S, 0), start=1):
+        try:
+            api.post("/v1/detections", data={"detection": json.dumps(event)}, files=files).raise_for_status()
+            return True
+        except httpx.HTTPStatusError as e:
+            if e.response.status_code < 500:
+                log.error("API rejected %s: %s", event["detection_id"], e.response.text)
+                return False
+            log.warning("API error on attempt %d: %s", attempt, e)
+        except httpx.RequestError as e:
+            log.warning("API unreachable on attempt %d: %s", attempt, e)
+        time.sleep(delay)
+    return False
+
+
+class Sender:
+    """Sends detections on a background thread so watching never pauses while the API is slow or down."""
+
+    def __init__(self, api: httpx.Client, alert_log: str = "") -> None:
+        self.api = api
+        self.alert_file = open(alert_log, "a") if alert_log else None  # noqa: SIM115
+        self.pending: queue.Queue[tuple[dict, bytes | None] | None] = queue.Queue()
+        self.thread = threading.Thread(target=self._run, name="sender", daemon=True)
+        self.thread.start()
+
+    def submit(self, event: dict, jpeg: bytes | None) -> None:
+        self.pending.put((event, jpeg))
+
+    def close(self, timeout_s: float | None = None) -> None:
+        """Send everything queued, then stop. Gives up after timeout_s."""
+        self.pending.put(None)
+        self.thread.join(timeout_s)
+        if self.thread.is_alive():
+            log.warning("exiting with detections unsent")
+        elif self.alert_file:
+            self.alert_file.close()
+
+    def _run(self) -> None:
+        while (item := self.pending.get()) is not None:
+            event, jpeg = item
+            try:
+                self._record(event, send(self.api, event, jpeg))
+            except Exception:
+                # Never let one bad detection stop all later ones.
+                log.exception("sending %s failed", event["detection_id"])
+
+    def _record(self, event: dict, sent: bool) -> None:
+        log.info(
+            "detection %s zone=%s track=%d sent=%s", event["detection_id"], event["zone_id"], event["track_id"], sent
+        )
+        if self.alert_file:
+            self.alert_file.write(json.dumps(event | {"sent": sent}) + "\n")
+            self.alert_file.flush()

@@ -1,0 +1,27 @@
+[project]
+name = "spotter-ml-worker"
+version = "0.1.0"
+description = "Spotter ML worker: watches a stream, reports zone breaches to the Core API"
+requires-python = ">=3.13"
+dependencies = [
+    "httpx>=0.28",
+    # ByteTrack needs lap; without it ultralytics pip-installs it at runtime.
+    "lap>=0.5",
+    "opencv-python-headless>=4.10",
+    "pydantic-settings>=2.6",
+    "ultralytics>=8.3",
+]
+
+[dependency-groups]
+dev = ["jsonschema>=4.23", "pytest>=8.3", "ruff>=0.8"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
