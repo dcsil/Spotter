@@ -14,7 +14,8 @@ if config.config_file_name is not None:
 
 # DATABASE_URL comes from the environment/.env, never from alembic.ini. A URL set programmatically (tests) wins.
 if not config.get_main_option("sqlalchemy.url"):
-    config.set_main_option("sqlalchemy.url", get_settings().database_url.replace("%", "%%"))
+    settings = get_settings()
+    config.set_main_option("sqlalchemy.url", (settings.direct_url or settings.database_url).replace("%", "%%"))
 
 target_metadata = SQLModel.metadata
 

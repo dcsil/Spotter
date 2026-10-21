@@ -65,7 +65,9 @@ def enum_type(enum: type[StrEnum], name: str) -> sa.Enum:
 
 @cache
 def get_engine() -> sa.Engine:
-    return create_engine(get_settings().database_url, pool_pre_ping=True)
+    url = get_settings().database_url
+    connect_args = {"prepare_threshold": None} if url.startswith("postgresql+psycopg://") else {}
+    return create_engine(url, pool_pre_ping=True, connect_args=connect_args)
 
 
 def get_session() -> Iterator[Session]:

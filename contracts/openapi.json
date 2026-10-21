@@ -882,7 +882,9 @@
           },
           "password": {
             "type": "string",
-            "title": "Password"
+            "format": "password",
+            "title": "Password",
+            "writeOnly": true
           }
         },
         "type": "object",

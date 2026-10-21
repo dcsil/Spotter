@@ -13,7 +13,7 @@ def test_dispatch_records_who_and_when(api, auth, incident_id):
     assert r.status_code == 200
     body = r.json()
     assert body["status"] == "dispatched"
-    assert body["decided_by"] == "sup@spotter.dev"
+    assert body["decided_by"] == "00000000-0000-4000-8000-000000000001"
     assert body["decided_at"] is not None
     assert api.get("/v1/incidents?status=new", headers=auth).json() == []
 
