@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "clip": "pexels-37695137-courtyard.mp4",
+  "width": 1080,
+  "height": 1920,
+  "zones": [
+    {
+      "id": "zone_restricted_1",
+      "type": "restricted",
+      "start_s": 0.0,
+      "reference_at_s": 0.0,
+      "polygon_px": [
+        [
+          35,
+          871
+        ],
+        [
+          412,
+          902
+        ],
+        [
+          689,
+          1262
+        ],
+        [
+          63,
+          1352
+        ]
+      ],
+      "end_s": 32.467
+    }
+  ]
+}

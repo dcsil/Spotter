@@ -1,0 +1,17 @@
+clip,event_id,start_s,end_s,zone_id
+okutama-action-01.mp4,breach-001,7.50,10.49,zone_restricted_1
+okutama-action-01.mp4,breach-002,19.50,24.50,zone_restricted_2
+okutama-action-01.mp4,breach-003,29.36,30.83,zone_restricted_3
+okutama-action-02.mp4,breach-004,6.41,8.99,zone_restricted_1
+okutama-action-02.mp4,breach-005,10.68,15.01,zone_restricted_2
+okutama-action-02.mp4,breach-006,11.54,20.69,zone_restricted_2
+pexels-36673526-crosswalk.mp4,breach-007,0.52,4.48,zone_restricted_2
+pexels-36673526-crosswalk.mp4,breach-008,1.16,6.88,zone_restricted_2
+pexels-36673526-crosswalk.mp4,breach-009,5.76,8.80,zone_restricted_2
+pexels-36673526-crosswalk.mp4,breach-010,6.92,10.12,zone_restricted_2
+pexels-36673526-crosswalk.mp4,breach-011,8.20,9.56,zone_restricted_2
+pexels-37695137-courtyard.mp4,breach-012,3.67,3.93,zone_restricted_1
+pexels-37695137-courtyard.mp4,breach-013,10.20,11.33,zone_restricted_1
+pexels-37695137-courtyard.mp4,breach-014,18.00,19.33,zone_restricted_1
+pexels-37695137-courtyard.mp4,breach-015,20.47,20.67,zone_restricted_1
+pexels-37695137-courtyard.mp4,breach-016,22.80,27.87,zone_restricted_1
