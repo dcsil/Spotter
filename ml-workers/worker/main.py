@@ -1,0 +1,78 @@
+import logging
+import random
+import time
+
+import httpx
+
+from worker.breach import BreachRule, Zone
+from worker.config import Settings
+from worker.detector import PersonTracker
+from worker.publisher import Sender, build_event, encode_snapshot
+from worker.source import frames
+
+log = logging.getLogger("worker")
+
+# ByteTrack numbers tracks from 1 on every start. A random per-run offset keeps a restarted worker's
+# track 7 from being folded into the previous run's track 7 by the API. IDs must stay under 2**31.
+TRACKS_PER_RUN = 1_000_000
+
+
+def load_assignment(api: httpx.Client, video_session_id: str) -> dict:
+    while True:
+        try:
+            return api.get(f"/v1/worker/video-sessions/{video_session_id}").raise_for_status().json()
+        except httpx.HTTPStatusError as e:
+            code = e.response.status_code
+            if code in (401, 403, 404):
+                raise SystemExit(f"API refused the assignment ({code}): check the key and session id") from None
+            log.warning("API error (%s), retrying", e)
+        except httpx.RequestError as e:
+            log.warning("API not reachable (%s), retrying", e)
+        time.sleep(3)
+
+
+def run(settings: Settings) -> None:
+    api = httpx.Client(
+        base_url=settings.core_api_url, headers={"X-Worker-Key": settings.worker_api_key.get_secret_value()}, timeout=10
+    )
+    assignment = load_assignment(api, settings.video_session_id)
+    zones = [Zone(z["id"], z["polygon"]) for z in assignment["zones"]]
+    if not zones:
+        log.warning("no zones on %s; nothing to watch", settings.video_session_id)
+    log.info("watching %d zone(s) on %s for event %s", len(zones), settings.video_session_id, assignment["event_id"])
+
+    tracker = PersonTracker(settings.device)
+    rule = BreachRule(zones)
+    sender = Sender(api, settings.alert_log)
+    track_base = random.randrange(2**31 // TRACKS_PER_RUN) * TRACKS_PER_RUN
+
+    started, finished = time.monotonic(), False
+    try:
+        for processed, frame in enumerate(frames(settings.video_source_url, settings.frame_stride), start=1):
+            h, w = frame.image.shape[:2]
+            # Clip time for files, so eval results don't depend on CPU speed.
+            now = frame.media_time_s if frame.media_time_s is not None else time.monotonic()
+            for breach in rule.update(tracker.track(frame.image), w, h, now):
+                event = build_event(
+                    breach=breach,
+                    track_id=track_base + breach.track.id,
+                    event_id=assignment["event_id"],
+                    drone_id=assignment["drone_id"],
+                    video_session_id=settings.video_session_id,
+                    captured_at=frame.captured_at,
+                    media_time_s=frame.media_time_s,
+                )
+                sender.submit(event, encode_snapshot(frame.image, breach))
+            if processed % 100 == 0:
+                log.info("%.1f processed fps", processed / (time.monotonic() - started))
+        finished = True
+    except KeyboardInterrupt:
+        log.info("stopping")
+    finally:
+        # A clean end (file mode) waits for every detection; an interrupt or crash waits briefly.
+        sender.close(timeout_s=None if finished else 10)
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    run(Settings())

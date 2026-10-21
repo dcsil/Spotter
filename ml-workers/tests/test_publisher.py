@@ -1,0 +1,107 @@
+import json
+import threading
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+
+import httpx
+import jsonschema
+import numpy as np
+import pytest
+
+from tests.conftest import fake_api
+from worker import publisher
+from worker.breach import Breach, Track, Zone
+from worker.publisher import RETRY_DELAYS_S, Sender, build_event, encode_snapshot, send
+
+SCHEMA = json.loads((Path(__file__).resolve().parents[2] / "contracts" / "detection-event.v1.schema.json").read_text())
+BREACH = Breach(Zone("zone_restricted_1", [[0, 0], [1, 0], [1, 1]]), Track(7, (10.0, 20.0, 30.0, 90.0), 0.87654))
+EVENT = {"detection_id": "det_1", "zone_id": "z", "track_id": 1}
+
+
+def event(media_time_s=None):
+    return build_event(
+        breach=BREACH,
+        track_id=2_146_999_999,
+        event_id="evt_demo1",
+        drone_id="drn_01",
+        video_session_id="drone1",
+        captured_at=datetime.now(UTC),
+        media_time_s=media_time_s,
+    )
+
+
+@pytest.mark.parametrize("media_time_s", [None, 12.3456])
+def test_event_matches_api_contract(media_time_s):
+    jsonschema.validate(event(media_time_s), SCHEMA)
+
+
+def test_snapshot_is_a_jpeg():
+    assert encode_snapshot(np.zeros((100, 100, 3), dtype=np.uint8), BREACH).startswith(b"\xff\xd8")
+
+
+def test_send_posts_event_and_snapshot_with_worker_key():
+    api, requests = fake_api(201)
+    api.headers["X-Worker-Key"] = "k"
+    assert send(api, EVENT, b"\xff\xd8jpeg") is True
+    assert requests[0].headers["x-worker-key"] == "k"
+    assert b"det_1" in requests[0].content and b"\xff\xd8jpeg" in requests[0].content
+
+
+def test_retries_server_and_network_errors_with_same_id():
+    api, requests = fake_api(503, httpx.ConnectError("down"), 201)
+    assert send(api, EVENT, None) is True
+    assert len(requests) == 3 and all(b"det_1" in r.content for r in requests)
+
+
+def test_gives_up_after_all_retries():
+    api, requests = fake_api(*[500] * (len(RETRY_DELAYS_S) + 1))
+    assert send(api, EVENT, None) is False
+    assert len(requests) == len(RETRY_DELAYS_S) + 1
+
+
+def test_does_not_retry_rejections():
+    api, requests = fake_api(422)
+    assert send(api, EVENT, None) is False
+    assert len(requests) == 1
+
+
+def test_sender_sends_everything_before_close_returns(tmp_path):
+    api, _ = fake_api(201, *[500] * (len(RETRY_DELAYS_S) + 1))
+    log_file = tmp_path / "alerts.jsonl"
+    sender = Sender(api, str(log_file))
+    sender.submit(EVENT | {"detection_id": "a"}, None)
+    sender.submit(EVENT | {"detection_id": "b"}, None)
+    sender.close()
+    lines = [json.loads(line) for line in log_file.read_text().splitlines()]
+    assert [(e["detection_id"], e["sent"]) for e in lines] == [("a", True), ("b", False)]
+
+
+def test_sender_survives_unexpected_errors(monkeypatch):
+    sent = []
+
+    def flaky(api, event, jpeg):
+        if event["detection_id"] == "a":
+            raise RuntimeError("boom")
+        sent.append(event["detection_id"])
+        return True
+
+    monkeypatch.setattr(publisher, "send", flaky)
+    sender = Sender(httpx.Client(base_url="http://api"))
+    sender.submit(EVENT | {"detection_id": "a"}, None)
+    sender.submit(EVENT | {"detection_id": "b"}, None)
+    sender.close(timeout_s=5)
+    assert sent == ["b"]
+
+
+def test_close_gives_up_after_timeout():
+    release = threading.Event()
+    api = httpx.Client(
+        base_url="http://api", transport=httpx.MockTransport(lambda r: release.wait(5) or httpx.Response(201))
+    )
+    sender = Sender(api)
+    sender.submit(EVENT, None)
+    started = time.monotonic()
+    sender.close(timeout_s=0.2)
+    assert time.monotonic() - started < 1
+    release.set()
