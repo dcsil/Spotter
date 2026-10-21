@@ -1,7 +1,13 @@
+import io
+import json
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from urllib.error import HTTPError
 
+import jwt
 import pytest
 import sqlalchemy as sa
+from cryptography.hazmat.primitives.asymmetric import ec
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
@@ -35,7 +41,34 @@ def demo_config() -> SeedConfig:
 
 
 @pytest.fixture
-def api(engine, session, demo_config, monkeypatch):
+def signing_key():
+    return ec.generate_private_key(ec.SECP256R1())
+
+
+@pytest.fixture
+def supabase_token(signing_key):
+    def issue(**overrides):
+        claims = {
+            "sub": "00000000-0000-4000-8000-000000000001",
+            "email": "sup@spotter.dev",
+            "role": "authenticated",
+            "iss": "https://test.supabase.co/auth/v1",
+            "aud": "authenticated",
+            "exp": datetime.now(UTC) + timedelta(hours=1),
+            "user_metadata": {"name": "Test Supervisor"},
+        } | overrides
+        return jwt.encode(
+            {k: v for k, v in claims.items() if v is not None},
+            signing_key,
+            algorithm="ES256",
+            headers={"kid": "test-key"},
+        )
+
+    return issue
+
+
+@pytest.fixture
+def api(engine, session, demo_config, monkeypatch, signing_key, supabase_token):
     """TestClient against the seeded demo config, with a mocked snapshot bucket."""
     import boto3
     from fastapi.testclient import TestClient
@@ -49,9 +82,23 @@ def api(engine, session, demo_config, monkeypatch):
     from app.storage import SnapshotStore
 
     monkeypatch.setenv("SUPERVISOR_EMAIL", "sup@spotter.dev")
-    monkeypatch.setenv("SUPERVISOR_PASSWORD", "pw")
+    monkeypatch.setenv("SUPABASE_URL", "https://test.supabase.co")
+    monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", "test-publishable-key")
+    monkeypatch.setenv("SUPABASE_JWKS_URL", "https://test.supabase.co/auth/v1/.well-known/jwks.json")
     monkeypatch.setenv("WORKER_API_KEY", "worker-key")
-    monkeypatch.setenv("JWT_SECRET", "test-secret-that-is-at-least-32-bytes")
+    jwk = json.loads(jwt.algorithms.ECAlgorithm.to_jwk(signing_key.public_key())) | {"kid": "test-key", "alg": "ES256"}
+    monkeypatch.setattr(jwt.PyJWKClient, "fetch_data", lambda self: {"keys": [jwk]})
+
+    def auth_response(request, **kwargs):
+        credentials = json.loads(request.data)
+        if credentials != {"email": "sup@spotter.dev", "password": "pw"}:
+            raise HTTPError(request.full_url, 400, "Bad credentials", {}, None)
+        return io.BytesIO(json.dumps({"access_token": supabase_token(), "token_type": "bearer"}).encode())
+
+    monkeypatch.setattr("app.auth.routes.urlopen", auth_response)
+    from app.auth.routes import jwks_client
+
+    jwks_client.cache_clear()
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "test")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "test")
     get_settings.cache_clear()

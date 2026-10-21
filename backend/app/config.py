@@ -1,7 +1,8 @@
 from functools import cache
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
 
 
 class Settings(BaseSettings):
@@ -9,7 +10,8 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=("../.env", ".env"), extra="ignore")
 
-    database_url: str = "postgresql+psycopg://spotter:spotter@localhost:5432/spotter"
+    database_url: str = Field(default="postgresql+psycopg://spotter:spotter@localhost:5432/spotter", repr=False)
+    direct_url: str | None = Field(default=None, repr=False)
 
     # S3-compatible snapshot bucket: SeaweedFS locally, Supabase Storage or S3 when deployed.
     s3_endpoint_url: str | None = "http://localhost:8333"
@@ -19,20 +21,31 @@ class Settings(BaseSettings):
     s3_bucket: str = "spotter-snapshots"
 
     # Login and the worker key are refused until these are set.
-    supervisor_email: str = "supervisor@spotter.dev"
-    supervisor_password: SecretStr | None = None
-    supervisor_name: str = "Supervisor"
-    jwt_secret: SecretStr | None = None
+    supervisor_email: str = ""
+    supabase_url: str = ""
+    supabase_publishable_key: SecretStr | None = None
+    supabase_jwks_url: str | None = None
     worker_api_key: SecretStr | None = None
     cors_origins: list[str] = ["http://localhost:5173"]
 
-    @field_validator("database_url")
+    @field_validator("database_url", "direct_url", mode="before")
     @classmethod
-    def use_psycopg_driver(cls, url: str) -> str:
+    def use_psycopg_driver(cls, url: str | None) -> str | None:
         # Supabase and most hosts hand out postgres:// URLs; SQLAlchemy needs the driver named.
+        if not url:
+            return None
         for prefix in ("postgres://", "postgresql://"):
             if url.startswith(prefix):
-                return "postgresql+psycopg://" + url.removeprefix(prefix)
+                url = "postgresql+psycopg://" + url.removeprefix(prefix)
+                break
+        if url.startswith("postgresql+psycopg://"):
+            parsed = make_url(url).difference_update_query(["pgbouncer"])
+            if (parsed.host or "").endswith((".supabase.com", ".supabase.co")) and parsed.query.get("sslmode") not in (
+                "verify-ca",
+                "verify-full",
+            ):
+                parsed = parsed.update_query_dict({"sslmode": "require"})
+            return parsed.render_as_string(hide_password=False)
         return url
 
     @field_validator("s3_endpoint_url")

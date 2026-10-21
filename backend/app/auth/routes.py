@@ -1,7 +1,14 @@
+import json
 import secrets
-from datetime import UTC, datetime, timedelta
+from functools import cache
+from ssl import create_default_context
 from typing import Annotated
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
+from urllib.request import Request, urlopen
+from uuid import UUID
 
+import certifi
 import jwt
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -11,7 +18,7 @@ from app.config import get_settings
 
 router = APIRouter(prefix="/v1/auth", tags=["auth"])
 _bearer = HTTPBearer(auto_error=False)
-TOKEN_LIFETIME = timedelta(hours=12)
+_tls_context = create_default_context(cafile=certifi.where())
 
 
 class Supervisor(BaseModel):
@@ -22,7 +29,7 @@ class Supervisor(BaseModel):
 
 class LoginRequest(BaseModel):
     email: str
-    password: str
+    password: SecretStr
 
 
 class TokenResponse(BaseModel):
@@ -40,17 +47,52 @@ def _matches(given: str, expected: str) -> bool:
     return secrets.compare_digest(given.encode(), expected.encode())
 
 
-def current_supervisor(creds: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)]) -> Supervisor:
+def _issuer() -> str:
+    s = get_settings()
+    url = urlsplit(s.supabase_url)
+    if url.scheme != "https" or not url.netloc or url.username or url.query or url.fragment or not s.supervisor_email:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Supabase authentication is not configured")
+    return f"{s.supabase_url.rstrip('/')}/auth/v1"
+
+
+@cache
+def jwks_client(url: str) -> jwt.PyJWKClient:
+    return jwt.PyJWKClient(url, lifespan=600, timeout=5, ssl_context=_tls_context)
+
+
+def _supervisor(token: str) -> Supervisor:
     unauthorized = HTTPException(status.HTTP_401_UNAUTHORIZED, "Not logged in", headers={"WWW-Authenticate": "Bearer"})
-    key = _secret(get_settings().jwt_secret)
-    if creds is None or key is None:
-        raise unauthorized
+    s = get_settings()
+    issuer = _issuer()
     try:
-        claims = jwt.decode(creds.credentials, key, algorithms=["HS256"], options={"require": ["exp", "sub"]})
-    except jwt.PyJWTError:
+        key = jwks_client(s.supabase_jwks_url or f"{issuer}/.well-known/jwks.json").get_signing_key_from_jwt(token)
+        claims = jwt.decode(
+            token,
+            key.key,
+            algorithms=["ES256", "RS256"],
+            audience="authenticated",
+            issuer=issuer,
+            options={"require": ["exp", "sub", "iss", "aud", "email"]},
+        )
+        user_id = str(UUID(claims["sub"]))
+        email = claims["email"]
+        if not isinstance(email, str) or claims.get("role") != "authenticated":
+            raise unauthorized
+    except jwt.PyJWKClientConnectionError:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Authentication service unavailable") from None
+    except (jwt.PyJWTError, ValueError, TypeError, AttributeError):
         raise unauthorized from None
-    email = claims.get("email", "")
-    return Supervisor(id=claims["sub"], email=email, name=claims.get("name") or email)
+    if not _matches(email.lower(), s.supervisor_email.lower()):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Supervisor access required")
+    metadata = claims.get("user_metadata")
+    name = metadata.get("name") if isinstance(metadata, dict) else None
+    return Supervisor(id=user_id, email=email, name=name if isinstance(name, str) and name else email)
+
+
+def current_supervisor(creds: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)]) -> Supervisor:
+    if creds is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not logged in", headers={"WWW-Authenticate": "Bearer"})
+    return _supervisor(creds.credentials)
 
 
 def require_worker(x_worker_key: Annotated[str | None, Header()] = None) -> None:
@@ -63,16 +105,31 @@ def require_worker(x_worker_key: Annotated[str | None, Header()] = None) -> None
 
 @router.post("/login", response_model=TokenResponse)
 def login(body: LoginRequest) -> TokenResponse:
-    s = get_settings()
-    key, password = _secret(s.jwt_secret), _secret(s.supervisor_password)
-    if key is None or password is None:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Login is not configured")
-    if not (_matches(body.email.lower(), s.supervisor_email.lower()) and _matches(body.password, password)):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password")
-    now = datetime.now(UTC)
-    email = s.supervisor_email.lower()
-    claims = {"sub": email, "email": email, "name": s.supervisor_name, "iat": now, "exp": now + TOKEN_LIFETIME}
-    return TokenResponse(access_token=jwt.encode(claims, key, algorithm="HS256"))
+    issuer = _issuer()
+    key = _secret(get_settings().supabase_publishable_key)
+    if key is None:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Supabase authentication is not configured")
+    request = Request(
+        f"{issuer}/token?grant_type=password",
+        data=json.dumps({"email": body.email, "password": body.password.get_secret_value()}).encode(),
+        headers={"apikey": key, "Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urlopen(request, timeout=10, context=_tls_context) as response:
+            token = json.load(response)["access_token"]
+        if not isinstance(token, str):
+            raise ValueError
+    except HTTPError as exc:
+        if exc.code in (400, 401, 422):
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password") from None
+        if exc.code == 429:
+            raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many login attempts") from None
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Authentication service unavailable") from None
+    except (URLError, TimeoutError, OSError, ValueError, KeyError, TypeError):
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Authentication service unavailable") from None
+    _supervisor(token)
+    return TokenResponse(access_token=token)
 
 
 @router.get("/me", response_model=Supervisor)

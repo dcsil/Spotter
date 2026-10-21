@@ -17,9 +17,13 @@ uv run alembic upgrade head       # create or update the tables
 uv run python -m app.seed         # load config/demo-event.json and create the snapshot bucket
 ```
 
-Both the migration and the seed are safe to run again.
+The migration and seed are repeatable, but seeding intentionally updates configuration to match `config/demo-event.json`; it is not a substitute for copying existing database rows.
 
-If you already run Postgres on port 5432, set `POSTGRES_PORT=55432` in `.env` and change the port in `DATABASE_URL` to match.
+For Supabase, set `DATABASE_URL` to the transaction-pooler URI and `DIRECT_URL` to the session-pooler URI for migrations. Use connection details from the project's Connect dialog and URL-encode the password. Alembic uses `DIRECT_URL` when set; explicit test URLs take precedence. The application disables psycopg prepared statements for transaction-pooler compatibility and requires TLS for Supabase hosts. Prisma's `pgbouncer=true` option is removed before reaching psycopg.
+
+Docker Compose now honors `DATABASE_URL` from `.env` instead of forcing the local database. The local `db` service remains available for development/tests; its address inside Compose is `db:5432`, while host tools use the published port. If using only local PostgreSQL, leave `DIRECT_URL` unset. Never set `TEST_DATABASE_URL` to the Supabase application database: the optional migration test drops application tables.
+
+A PostgreSQL migration enables row-level security on all six application tables with no browser-facing policies. The trusted SQL backend connection can access them; anonymous/authenticated Data API clients cannot. Supabase Auth's own schema is not modified. Snapshot storage remains separate and local unless its S3 settings are changed.
 
 ## API
 
@@ -30,7 +34,9 @@ If you already run Postgres on port 5432, set `POSTGRES_PORT=55432` in `.env` an
 | Supervisor (dashboard) | `Authorization: Bearer <token>` from `POST /v1/auth/login` | `GET /v1/auth/me`, `GET /v1/events/{id}`, `GET /v1/incidents?status=new`, `GET /v1/incidents/{id}`, `GET /v1/incidents/{id}/snapshot`, `POST /v1/incidents/{id}/seen`, `POST /v1/incidents/{id}/dispatch`, `POST /v1/incidents/{id}/dismiss` |
 | Worker | `X-Worker-Key` header | `GET /v1/worker/video-sessions/{id}`, `POST /v1/detections` |
 
-Missing or invalid login is 401; a wrong worker key is 403. The login checks `SUPERVISOR_EMAIL` / `SUPERVISOR_PASSWORD`, and tokens last 12 hours. Until `JWT_SECRET`, `SUPERVISOR_PASSWORD` and `WORKER_API_KEY` are set, nobody gets in.
+Missing or invalid login is 401; a wrong worker key is 403. `POST /v1/auth/login` exchanges the submitted email/password with Supabase Auth and returns its access token, not a locally minted token. The API verifies ES256/RS256 signatures against the project's JWKS, including issuer, audience, expiry, user UUID, and authenticated role. `SUPERVISOR_EMAIL` restricts access to one approved supervisor; a valid token for another user returns 403. `decided_by` records the verified Supabase user UUID.
+
+Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_JWKS_URL` (optional; otherwise derived from the project URL), `SUPERVISOR_EMAIL`, and a strong `WORKER_API_KEY` in the ignored `.env`. Create the supervisor account in Supabase Auth first; the backend does not register accounts. No Supabase secret/service-role key or shared JWT secret is needed. Token lifetime follows Supabase project settings; sign in again after expiry or let a Supabase client manage session refresh. Keep test-account passwords out of source control.
 
 `POST /v1/detections` is multipart: a `detection` field with JSON matching `contracts/detection-event.v1.schema.json`, and an optional `snapshot` JPEG (5 MB max). A detection of the same track in the same zone within 60 s of an existing incident folds into it (201 `new_incident: true` otherwise, 200 when folded); the incident keeps the most confident snapshot. Sending the same `detection_id` again returns its incident with `duplicate: true`. A decision is final: a second dispatch or dismiss is 409.
 

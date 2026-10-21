@@ -26,7 +26,7 @@ services:
     build: ./backend
     env_file: [.env]
     environment:
-      DATABASE_URL: postgresql://spotter:spotter@db:5432/spotter
+      DATABASE_URL: ${DATABASE_URL:-postgresql://spotter:spotter@db:5432/spotter}
       S3_ENDPOINT_URL: http://storage:8333
       # OpenSSL crashes in Docker on Apple M4/M5 without this.
       OPENSSL_armcap: "0"
