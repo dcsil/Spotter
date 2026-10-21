@@ -1,6 +1,6 @@
 # backend
 
-Core API (FastAPI). This folder currently holds the data tier (#9): schema, migrations, snapshot storage and the seed script. The HTTP routes land in #10.
+Core API (FastAPI): the data tier (#9) and the HTTP API (#10).
 
 Only the backend touches the database and the snapshot bucket. The worker and dashboard go through the API.
 
@@ -21,12 +21,26 @@ Both the migration and the seed are safe to run again.
 
 If you already run Postgres on port 5432, set `POSTGRES_PORT=55432` in `.env` and change the port in `DATABASE_URL` to match.
 
+## API
+
+`docker compose up -d` runs migrations, seeds and serves the API on http://localhost:8000. Try it at http://localhost:8000/docs. Running outside Docker: `uv run uvicorn app.main:app --reload`.
+
+| Who | Auth | Routes |
+|---|---|---|
+| Supervisor (dashboard) | `Authorization: Bearer <token>` from `POST /v1/auth/login` | `GET /v1/auth/me`, `GET /v1/events/{id}`, `GET /v1/incidents?status=new`, `GET /v1/incidents/{id}`, `GET /v1/incidents/{id}/snapshot` |
+| Worker | `X-Worker-Key` header | `GET /v1/worker/video-sessions/{id}` |
+
+Missing or invalid login is 401; a wrong worker key is 403. The login checks `SUPERVISOR_EMAIL` / `SUPERVISOR_PASSWORD`, and tokens last 12 hours. Until `JWT_SECRET`, `SUPERVISOR_PASSWORD` and `WORKER_API_KEY` are set, nobody gets in.
+
+The contract is `contracts/openapi.json`. Regenerate it after changing a route: `uv run python -m app.export_openapi`.
+
 ## Layout
 
 Modules follow the Core Backend modules in the TSADS spec (section 4). They are code boundaries in one app, not separate services.
 
 | Path | What it owns |
 |---|---|
+| `app/auth/` | Supervisor login and the worker key |
 | `app/events/` | Event Manager: `event`, `eventzone` |
 | `app/fleet/` | Fleet Manager: `drone`, `videosession` |
 | `app/incidents/` | Incident Manager: `incident`, `detection` |

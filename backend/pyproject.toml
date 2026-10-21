@@ -6,9 +6,12 @@ requires-python = ">=3.13"
 dependencies = [
     "alembic>=1.20.0",
     "boto3>=1.43.112",
+    "fastapi>=0.115",
     "psycopg[binary]>=3.3.6",
     "pydantic-settings>=2.15.0",
+    "pyjwt[crypto]>=2.10",
     "sqlmodel>=0.0.48",
+    "uvicorn[standard]>=0.32",
 ]
 
 [tool.ruff]
@@ -28,6 +31,7 @@ addopts = "-ra"
 
 [dependency-groups]
 dev = [
+    "httpx2>=2.15.1",
     "moto[s3]>=5.2.4",
     "pytest>=9.1.1",
     "ruff>=0.17.0",

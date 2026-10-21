@@ -21,6 +21,22 @@ services:
     ports: ["8333:8333"]
     volumes: [storage-data:/data]
 
+  backend:
+    build: ./backend
+    env_file: [.env]
+    environment:
+      DATABASE_URL: postgresql://spotter:spotter@db:5432/spotter
+      S3_ENDPOINT_URL: http://storage:8333
+      # OpenSSL crashes in Docker on Apple M4/M5 without this.
+      OPENSSL_armcap: "0"
+    # Seed fails until storage accepts connections.
+    restart: on-failure
+    volumes: [./config:/config:ro]
+    ports: ["8000:8000"]
+    depends_on:
+      db: { condition: service_healthy }
+      storage: { condition: service_started }
+
 volumes:
   db-data:
   storage-data:
