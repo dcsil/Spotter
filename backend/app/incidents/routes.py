@@ -30,7 +30,9 @@ class IncidentOut(BaseModel):
     track_id: int
     status: IncidentStatus
     has_snapshot: bool
+    detection_count: int
     first_captured_at: datetime
+    last_captured_at: datetime
     created_at: datetime
     first_seen_at: datetime | None
     decided_by: str | None
@@ -86,7 +88,7 @@ def get_snapshot(
 @router.post("/{incident_id}/seen", response_model=IncidentOut, responses={404: {"description": "Incident not found"}})
 def mark_seen(incident_id: uuid.UUID, session: SessionDep) -> IncidentOut:
     """Called when the alert first renders on the dashboard, for measuring alert latency."""
-    incident = get_or_404(session, incident_id)
+    incident = get_or_404(session, incident_id, lock=True)
     if incident.first_seen_at is None:
         incident.first_seen_at = utcnow()
         session.commit()

@@ -1,12 +1,12 @@
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
 from fastapi.exceptions import RequestValidationError
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import Session
+from sqlmodel import Session, col, select
 
 from app.auth.routes import require_worker
 from app.db import get_session
@@ -16,6 +16,8 @@ from app.storage import SnapshotStore, snapshot_key
 
 router = APIRouter(prefix="/v1/detections", tags=["worker"], dependencies=[Depends(require_worker)])
 MAX_SNAPSHOT_BYTES = 5_000_000
+# Detections of the same track in the same zone this close together are one incident.
+FOLD_WINDOW = timedelta(seconds=60)
 Id = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")]
 Timestamp = Annotated[AwareDatetime, Field(gt=datetime(2000, 1, 1, tzinfo=UTC), lt=datetime(2100, 1, 1, tzinfo=UTC))]
 
@@ -43,19 +45,23 @@ class DetectionEvent(BaseModel):
 
 class DetectionAccepted(BaseModel):
     incident_id: uuid.UUID
+    new_incident: bool
     duplicate: bool
 
 
 def _duplicate(response: Response, existing: Detection) -> DetectionAccepted:
     response.status_code = status.HTTP_200_OK
-    return DetectionAccepted(incident_id=existing.incident_id, duplicate=True)
+    return DetectionAccepted(incident_id=existing.incident_id, new_incident=False, duplicate=True)
 
 
 @router.post(
     "",
     response_model=DetectionAccepted,
     status_code=status.HTTP_201_CREATED,
-    responses={200: {"model": DetectionAccepted, "description": "Already received"}, 413: {}},
+    responses={
+        200: {"model": DetectionAccepted, "description": "Folded into an existing incident, or already received"},
+        413: {},
+    },
 )
 def report_detection(
     response: Response,
@@ -73,7 +79,8 @@ def report_detection(
     if existing := session.get(Detection, det.detection_id):
         return _duplicate(response, existing)
 
-    zone = session.get(EventZone, det.zone_id)
+    # Locking the zone serialises ingest per zone, so concurrent detections can't both open an incident.
+    zone = session.get(EventZone, det.zone_id, with_for_update=True)
     vs = session.get(VideoSession, det.video_session_id)
     if (
         zone is None
@@ -92,18 +99,39 @@ def report_detection(
             raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Snapshot over 5 MB")
         if not data.startswith(b"\xff\xd8"):
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Snapshot must be a JPEG")
-        evidence_ref = store.put_snapshot(snapshot_key(det.event_id, det.video_session_id, det.detection_id), data)
+        # Unique per upload, so a losing concurrent retry can't overwrite the winner's evidence.
+        key = snapshot_key(det.event_id, det.video_session_id, uuid.uuid4().hex)
+        evidence_ref = store.put_snapshot(key, data)
 
-    incident = Incident(
-        zone_id=zone.id,
-        zone_revision=zone.revision,
-        type=det.type,
-        confidence=det.confidence,
-        track_id=det.track_id,
-        first_captured_at=det.captured_at,
-        last_captured_at=det.captured_at,
-        evidence_ref=evidence_ref,
-    )
+    incident = session.exec(
+        select(Incident)
+        .where(
+            Incident.zone_id == zone.id,
+            Incident.track_id == det.track_id,
+            Incident.last_captured_at >= det.captured_at - FOLD_WINDOW,
+            Incident.first_captured_at <= det.captured_at + FOLD_WINDOW,
+        )
+        .order_by(col(Incident.last_captured_at).desc())
+    ).first()
+    new_incident = incident is None
+    if incident is None:
+        incident = Incident(
+            zone_id=zone.id,
+            zone_revision=zone.revision,
+            type=det.type,
+            confidence=det.confidence,
+            track_id=det.track_id,
+            first_captured_at=det.captured_at,
+            last_captured_at=det.captured_at,
+            evidence_ref=evidence_ref,
+        )
+    else:
+        incident.detection_count += 1
+        incident.first_captured_at = min(incident.first_captured_at, det.captured_at)
+        incident.last_captured_at = max(incident.last_captured_at, det.captured_at)
+        if det.confidence > incident.confidence:
+            incident.confidence = det.confidence
+            incident.evidence_ref = evidence_ref or incident.evidence_ref
     session.add(incident)
     session.flush()
     session.add(
@@ -122,4 +150,7 @@ def report_detection(
         if existing := session.get(Detection, det.detection_id):
             return _duplicate(response, existing)
         raise
-    return DetectionAccepted(incident_id=incident.id, duplicate=False)
+    if new_incident:
+        return DetectionAccepted(incident_id=incident.id, new_incident=True, duplicate=False)
+    response.status_code = status.HTTP_200_OK
+    return DetectionAccepted(incident_id=incident.id, new_incident=False, duplicate=False)

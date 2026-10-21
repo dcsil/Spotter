@@ -563,7 +563,7 @@
             }
           },
           "200": {
-            "description": "Already received",
+            "description": "Folded into an existing incident, or already received",
             "content": {
               "application/json": {
                 "schema": {
@@ -650,6 +650,10 @@
             "format": "uuid",
             "title": "Incident Id"
           },
+          "new_incident": {
+            "type": "boolean",
+            "title": "New Incident"
+          },
           "duplicate": {
             "type": "boolean",
             "title": "Duplicate"
@@ -658,6 +662,7 @@
         "type": "object",
         "required": [
           "incident_id",
+          "new_incident",
           "duplicate"
         ],
         "title": "DetectionAccepted"
@@ -773,10 +778,19 @@
             "type": "boolean",
             "title": "Has Snapshot"
           },
+          "detection_count": {
+            "type": "integer",
+            "title": "Detection Count"
+          },
           "first_captured_at": {
             "type": "string",
             "format": "date-time",
             "title": "First Captured At"
+          },
+          "last_captured_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last Captured At"
           },
           "created_at": {
             "type": "string",
@@ -840,7 +854,9 @@
           "track_id",
           "status",
           "has_snapshot",
+          "detection_count",
           "first_captured_at",
+          "last_captured_at",
           "created_at",
           "first_seen_at",
           "decided_by",

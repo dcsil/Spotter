@@ -39,6 +39,7 @@ def test_creates_incident_detection_and_snapshot(api, session):
     r = report(api)
     assert r.status_code == 201
     assert r.json()["duplicate"] is False
+    assert r.json()["new_incident"] is True
 
     incident = session.exec(select(Incident)).one()
     assert str(incident.id) == r.json()["incident_id"]
@@ -46,6 +47,7 @@ def test_creates_incident_detection_and_snapshot(api, session):
     assert incident.zone_revision == 1
     assert incident.first_captured_at == incident.last_captured_at
     assert api.store.get_snapshot(incident.evidence_ref)[0] == JPEG
+    assert incident.detection_count == 1
 
     det = session.exec(select(Detection)).one()
     assert det.incident_id == incident.id
@@ -57,14 +59,62 @@ def test_retry_is_not_duplicated(api, session):
     first = report(api).json()
     r = report(api)
     assert r.status_code == 200
-    assert r.json() == {"incident_id": first["incident_id"], "duplicate": True}
+    assert r.json() == {"incident_id": first["incident_id"], "new_incident": False, "duplicate": True}
     assert len(session.exec(select(Incident)).all()) == 1
 
 
-def test_each_detection_is_its_own_incident(api, session):
+def test_same_track_within_window_folds(api, session):
+    first = report(api, confidence=0.5).json()
+    r = report(api, detection_id="det_2", confidence=0.9, captured_at="2026-10-20T12:00:40Z", snapshot=JPEG + b"2")
+    assert r.status_code == 200
+    assert r.json() == {"incident_id": first["incident_id"], "new_incident": False, "duplicate": False}
+
+    incident = session.exec(select(Incident)).one()
+    session.refresh(incident)
+    assert incident.detection_count == 2
+    assert incident.confidence == 0.9
+    assert incident.last_captured_at.isoformat() == "2026-10-20T12:00:40+00:00"
+    assert api.store.get_snapshot(incident.evidence_ref)[0] == JPEG + b"2"
+    assert len(session.exec(select(Detection)).all()) == 2
+
+
+def test_less_confident_fold_keeps_snapshot(api, session):
+    report(api, confidence=0.9)
+    report(api, detection_id="det_2", confidence=0.4, captured_at="2026-10-20T12:00:10Z", snapshot=JPEG + b"2")
+    incident = session.exec(select(Incident)).one()
+    session.refresh(incident)
+    assert incident.confidence == 0.9
+    assert api.store.get_snapshot(incident.evidence_ref)[0] == JPEG
+
+
+def test_late_arriving_earlier_detection_folds(api, session):
     report(api)
-    report(api, detection_id="det_2")
+    report(api, detection_id="det_2", captured_at="2026-10-20T11:59:30Z")
+    incident = session.exec(select(Incident)).one()
+    session.refresh(incident)
+    assert incident.first_captured_at.isoformat() == "2026-10-20T11:59:30+00:00"
+    assert incident.last_captured_at.isoformat() == "2026-10-20T12:00:00+00:00"
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [{"track_id": 8}, {"captured_at": "2026-10-20T12:01:01Z"}],
+    ids=["other-track", "after-window"],
+)
+def test_new_incident_when_not_foldable(api, session, overrides):
+    report(api)
+    r = report(api, detection_id="det_2", **overrides)
+    assert r.status_code == 201 and r.json()["new_incident"] is True
     assert len(session.exec(select(Incident)).all()) == 2
+
+
+def test_folds_into_dismissed_incident(api, auth, session):
+    first = report(api).json()
+    api.post(f"/v1/incidents/{first['incident_id']}/dismiss", headers=auth)
+    assert (
+        report(api, detection_id="det_2", captured_at="2026-10-20T12:00:20Z").json()["incident_id"]
+        == first["incident_id"]
+    )
 
 
 def test_without_snapshot(api, session):
@@ -162,7 +212,7 @@ def test_zone_on_another_session_is_rejected(api, session):
 
 def test_snapshot_key_layout(api, session):
     report(api)
-    assert session.exec(select(Incident)).one().evidence_ref == "snapshots/evt_demo1/drone1/det_1.jpg"
+    assert session.exec(select(Incident)).one().evidence_ref.startswith("snapshots/evt_demo1/drone1/")
 
 
 def test_concurrent_retry_becomes_duplicate(api, session, monkeypatch):
@@ -178,7 +228,9 @@ def test_concurrent_retry_becomes_duplicate(api, session, monkeypatch):
         return real_get(self, model, ident, **kw)
 
     monkeypatch.setattr(type(session), "get", get)
-    r = report(api)
+    original = session.exec(select(Incident)).one().evidence_ref
+    r = report(api, snapshot=JPEG + b"loser")
     assert r.status_code == 200
-    assert r.json() == {"incident_id": first["incident_id"], "duplicate": True}
+    assert r.json() == {"incident_id": first["incident_id"], "new_incident": False, "duplicate": True}
     assert len(session.exec(select(Incident)).all()) == 1
+    assert api.store.get_snapshot(original)[0] == JPEG

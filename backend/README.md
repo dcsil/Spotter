@@ -32,7 +32,7 @@ If you already run Postgres on port 5432, set `POSTGRES_PORT=55432` in `.env` an
 
 Missing or invalid login is 401; a wrong worker key is 403. The login checks `SUPERVISOR_EMAIL` / `SUPERVISOR_PASSWORD`, and tokens last 12 hours. Until `JWT_SECRET`, `SUPERVISOR_PASSWORD` and `WORKER_API_KEY` are set, nobody gets in.
 
-`POST /v1/detections` is multipart: a `detection` field with JSON matching `contracts/detection-event.v1.schema.json`, and an optional `snapshot` JPEG (5 MB max). Each detection becomes one incident; sending the same `detection_id` again returns the first incident with `duplicate: true`. A decision is final: a second dispatch or dismiss is 409.
+`POST /v1/detections` is multipart: a `detection` field with JSON matching `contracts/detection-event.v1.schema.json`, and an optional `snapshot` JPEG (5 MB max). A detection of the same track in the same zone within 60 s of an existing incident folds into it (201 `new_incident: true` otherwise, 200 when folded); the incident keeps the most confident snapshot. Sending the same `detection_id` again returns its incident with `duplicate: true`. A decision is final: a second dispatch or dismiss is 409.
 
 The contracts are `contracts/openapi.json` and `contracts/detection-event.v1.schema.json`. Regenerate them after changing a route: `uv run python -m app.export_contracts`.
 
@@ -85,7 +85,7 @@ All timestamps are `timestamptz` in UTC. A naive datetime is rejected on write.
 **incident**: what the supervisor sees and decides on.
 `id` (UUID), `zone_id`, `zone_revision`, `type`, `confidence` (highest so far), `track_id`, `first_captured_at`, `last_captured_at`, `created_at`, `first_seen_at`, `status` (`new` / `dispatched` / `dismissed`), `decided_by`, `decided_at`, `dismiss_reason`, `evidence_ref`, `detection_count`
 
-- Detections with the same track and zone inside the cooldown fold into one incident. `last_captured_at` and `detection_count` grow as they do.
+- Detections with the same track and zone within 60 s fold into one incident, whatever its status, so a dismissed person doesn't re-alert. `last_captured_at` and `detection_count` grow as they do.
 - Display latency for the eval (#12) is `first_seen_at - first_captured_at`.
 - The database enforces that a decision is complete: `decided_by` and `decided_at` are set exactly when `status` is not `new`. `dismiss_reason` is only allowed on dismissed incidents.
 - Indexes: `(status, created_at)` for the alert feed, `(zone_id, track_id, last_captured_at)` for the fold-in lookup.
