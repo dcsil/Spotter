@@ -28,6 +28,9 @@ dist/
 
 # Eval outputs that are regenerated (results-*.md is committed)
 eval/runs/
+eval/.scratch/
+eval/zone_analyzer/.venv/
+eval/zone_analyzer/*.pt
 
 # OS / editors
 .DS_Store

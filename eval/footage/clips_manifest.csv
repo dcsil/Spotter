@@ -1,0 +1,5 @@
+clip_id,filename,source,source_ref,local_path,notes
+okutama-action-01,okutama-action-01.mp4,okutama-action,2.1.1,data/footage/okutama-action-01.mp4,"Okutama-Action test clip; 33.8s excerpt from drone 2 morning scenario 1 (see eval/footage/README.md)"
+okutama-action-02,okutama-action-02.mp4,okutama-action,2.2.1,data/footage/okutama-action-02.mp4,"Okutama-Action test clip; 40.6s excerpt from drone 2 noon scenario 1"
+pexels-36673526-crosswalk,pexels-36673526-crosswalk.mp4,pexels,36673526,data/footage/pexels-36673526-crosswalk.mp4,"Vertical Shibuya-style crosswalk; Pexels video id 36673526"
+pexels-37695137-courtyard,pexels-37695137-courtyard.mp4,pexels,37695137,data/footage/pexels-37695137-courtyard.mp4,"Vertical plaza / courtyard; Pexels video id 37695137"

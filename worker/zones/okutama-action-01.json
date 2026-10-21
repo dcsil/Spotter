@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "clip": "okutama-action-01.mp4",
+  "width": 848,
+  "height": 480,
+  "zones": [
+    {
+      "id": "zone_restricted_1",
+      "type": "restricted",
+      "start_s": 0.0,
+      "reference_at_s": 0.0,
+      "polygon_px": [
+        [
+          3,
+          242
+        ],
+        [
+          839,
+          236
+        ],
+        [
+          838,
+          464
+        ],
+        [
+          13,
+          470
+        ]
+      ],
+      "end_s": 10.5
+    },
+    {
+      "id": "zone_restricted_2",
+      "type": "restricted",
+      "start_s": 18.832,
+      "reference_at_s": 18.832,
+      "polygon_px": [
+        [
+          4,
+          146
+        ],
+        [
+          842,
+          271
+        ],
+        [
+          834,
+          463
+        ],
+        [
+          14,
+          470
+        ]
+      ],
+      "end_s": 25.332
+    },
+    {
+      "id": "zone_restricted_3",
+      "type": "restricted",
+      "start_s": 29.332,
+      "reference_at_s": 29.332,
+      "polygon_px": [
+        [
+          3,
+          170
+        ],
+        [
+          424,
+          85
+        ],
+        [
+          842,
+          218
+        ],
+        [
+          838,
+          456
+        ],
+        [
+          14,
+          466
+        ]
+      ],
+      "end_s": 30.832
+    }
+  ]
+}

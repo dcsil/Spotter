@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "clip": "pexels-36673526-crosswalk.mp4",
+  "width": 1080,
+  "height": 1920,
+  "zones": [
+    {
+      "id": "zone_restricted_1",
+      "type": "restricted",
+      "start_s": 0.0,
+      "reference_at_s": 0.0,
+      "polygon_px": [
+        [
+          1072,
+          156
+        ],
+        [
+          7,
+          448
+        ],
+        [
+          7,
+          487
+        ],
+        [
+          1067,
+          747
+        ]
+      ],
+      "end_s": 11.04
+    },
+    {
+      "id": "zone_restricted_2",
+      "type": "restricted",
+      "start_s": 0.0,
+      "reference_at_s": 0.0,
+      "polygon_px": [
+        [
+          8,
+          1303
+        ],
+        [
+          1070,
+          1604
+        ],
+        [
+          1061,
+          1886
+        ],
+        [
+          14,
+          1892
+        ]
+      ],
+      "end_s": 11.04
+    }
+  ]
+}
