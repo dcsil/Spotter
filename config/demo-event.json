@@ -1,0 +1,31 @@
+{
+  "event": {
+    "id": "evt_demo1",
+    "name": "Spotter Demo 1",
+    "map_image_ref": null
+  },
+  "drones": [
+    {
+      "id": "drn_01",
+      "name": "Drone 1",
+      "model": "Replayed footage (Okutama-Action)"
+    }
+  ],
+  "video_sessions": [
+    {
+      "id": "drone1",
+      "drone_id": "drn_01",
+      "stream_path": "drone1"
+    }
+  ],
+  "zones": [
+    {
+      "id": "zone_restricted_1",
+      "video_session_id": "drone1",
+      "name": "Restricted Area",
+      "type": "restricted",
+      "polygon": [[0.55, 0.35], [0.95, 0.35], [0.95, 0.95], [0.55, 0.95]],
+      "pin": { "x": 0.6, "y": 0.4 }
+    }
+  ]
+}

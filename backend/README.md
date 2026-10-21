@@ -1,3 +1,127 @@
 # backend
 
-Core API (FastAPI). See #9 and #10.
+Core API (FastAPI). This folder currently holds the data tier (#9): schema, migrations, snapshot storage and the seed script. The HTTP routes land in #10.
+
+Only the backend touches the database and the snapshot bucket. The worker and dashboard go through the API.
+
+## Run it
+
+Needs Docker and [uv](https://docs.astral.sh/uv/). From the repo root:
+
+```sh
+cp .env.example .env              # if you haven't already
+docker compose up -d db storage
+cd backend
+uv sync
+uv run alembic upgrade head       # create or update the tables
+uv run python -m app.seed         # load config/demo-event.json and create the snapshot bucket
+```
+
+Both the migration and the seed are safe to run again.
+
+If you already run Postgres on port 5432, set `POSTGRES_PORT=55432` in `.env` and change the port in `DATABASE_URL` to match.
+
+## Layout
+
+Modules follow the Core Backend modules in the TSADS spec (section 4). They are code boundaries in one app, not separate services.
+
+| Path | What it owns |
+|---|---|
+| `app/events/` | Event Manager: `event`, `eventzone` |
+| `app/fleet/` | Fleet Manager: `drone`, `videosession` |
+| `app/incidents/` | Incident Manager: `incident`, `detection` |
+| `app/db.py` | Engine, `get_session` dependency, shared column types (UTC timestamps, JSON, enums) |
+| `app/storage.py` | Private S3-compatible snapshot bucket |
+| `app/seed.py`, `app/seed_config.py` | Seed script and the schema it validates `config/*.json` against |
+| `migrations/` | Alembic migrations |
+
+## Schema
+
+```
+event 1──* videosession *──1 drone
+  │            │
+  1            1
+  *            *
+eventzone ─────┘
+  1
+  *
+incident 1──* detection
+```
+
+All timestamps are `timestamptz` in UTC. A naive datetime is rejected on write.
+
+**event**: one monitored event.
+`id`, `name`, `map_image_ref` (object key of the map the dashboard pins zones on), `created_at`, `updated_at`
+
+**drone**: `id`, `name`, `model`, `created_at`, `updated_at`
+
+**videosession**: one camera stream on the Media Gateway.
+`id` (what the worker passes as `VIDEO_SESSION_ID`), `event_id`, `drone_id`, `stream_path` (unique; `drone1` means `rtsp://<gateway>:8554/drone1`), `created_at`, `updated_at`
+
+**eventzone**: a named area watched by one video session.
+`id`, `event_id`, `video_session_id`, `name`, `type` (`restricted` / `monitor` / `landing`), `polygon`, `pin_x`, `pin_y`, `revision`, `created_at`, `updated_at`
+
+- `polygon` is `[[x, y], ...]` as fractions of frame width and height, with `[0, 0]` at the top-left. That way it works at any resolution. The seed requires at least 3 points, all inside the frame, and a non-zero area.
+- `pin_x`, `pin_y` are the zone's position on the event map image, also fractions.
+- `revision` goes up whenever the seed changes a zone, and each incident records the revision that fired it.
+- Demo 1 has no camera pose, so zones are drawn on the frame, not the ground. The spec's PostGIS ground polygons replace this later, and alerts never claim a ground coordinate.
+
+**incident**: what the supervisor sees and decides on.
+`id` (UUID), `zone_id`, `zone_revision`, `type`, `confidence` (highest so far), `track_id`, `first_captured_at`, `last_captured_at`, `created_at`, `first_seen_at`, `status` (`new` / `dispatched` / `dismissed`), `decided_by`, `decided_at`, `dismiss_reason`, `evidence_ref`, `detection_count`
+
+- Detections with the same track and zone inside the cooldown fold into one incident. `last_captured_at` and `detection_count` grow as they do.
+- Display latency for the eval (#12) is `first_seen_at - first_captured_at`.
+- The database enforces that a decision is complete: `decided_by` and `decided_at` are set exactly when `status` is not `new`. `dismiss_reason` is only allowed on dismissed incidents.
+- Indexes: `(status, created_at)` for the alert feed, `(zone_id, track_id, last_captured_at)` for the fold-in lookup.
+
+**detection**: every raw detection a worker sends, kept for dedupe, audit and eval.
+`detection_id` (primary key, so the same detection twice is a no-op), `incident_id`, `schema_version`, `event_id`, `drone_id`, `video_session_id`, `zone_id`, `type`, `confidence`, `track_id`, `model_version`, `captured_at`, `inferred_at`, `received_at`, `media_time_s`, `evidence_ref`, `payload` (the full JSON as received)
+
+Enum columns are `VARCHAR` with a `CHECK` constraint instead of native Postgres enums, so adding a value is a one-line migration.
+
+## Snapshot storage
+
+Snapshots go in a private S3-compatible bucket: SeaweedFS from `docker compose` locally, Supabase Storage (S3 API) or S3 when deployed. Keys look like `snapshots/<event_id>/<video_session_id>/<detection_id>.jpg`. Key parts are checked, so an ID from a worker can't escape the prefix. Clients never get bucket URLs; the API serves snapshots (`GET /v1/incidents/{id}/snapshot`, #10).
+
+Settings (from `.env`):
+
+| Variable | Local default |
+|---|---|
+| `DATABASE_URL` | `postgresql://spotter:spotter@localhost:5432/spotter` (a `postgres://` URL from Supabase works as is) |
+| `S3_ENDPOINT_URL` | `http://localhost:8333` (leave empty for AWS S3) |
+| `S3_REGION` | `us-east-1` |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | any value for local SeaweedFS |
+| `S3_BUCKET` | `spotter-snapshots` |
+
+## Seed data
+
+`config/demo-event.json` holds the demo event, drones, video sessions and zones. The seed checks the whole file (unique IDs, references, polygon shape) before it touches the database, then upserts everything in one transaction. It never deletes, since incidents may point at old zones.
+
+```sh
+uv run python -m app.seed --config ../config/other-event.json   # another file
+uv run python -m app.seed --skip-storage                         # database only
+```
+
+The zone in `demo-event.json` is a starting point. The real polygons come from the footage labelling in #6.
+
+## Changing the schema
+
+1. Edit the models in `app/<module>/models.py`.
+2. `uv run alembic revision --autogenerate -m "what changed"`, then read the generated file in `migrations/versions/`.
+3. `uv run alembic upgrade head`.
+
+Never edit a migration that is already on `main`. Add a new one.
+
+## Tests and lint
+
+```sh
+uv run pytest
+uv run ruff check . && uv run ruff format --check .
+```
+
+Tests use in-memory SQLite and a mocked S3, so they need no services. To also check that models and migrations match on Postgres, point `TEST_DATABASE_URL` at a throwaway database. The test drops every table in it.
+
+```sh
+docker compose exec db psql -U spotter -c "create database spotter_test"
+TEST_DATABASE_URL=postgresql://spotter:spotter@localhost:5432/spotter_test uv run pytest
+```
