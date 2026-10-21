@@ -184,7 +184,7 @@ resource "aws_iam_role_policy" "github_actions_deploy" {
         Sid      = "TerraformStateList"
         Effect   = "Allow"
         Action   = "s3:ListBucket"
-        Resource = "arn:aws:s3:::rollcall-tfstate-431636668605-cacentral1"
+        Resource = "arn:aws:s3:::spotter-tfstate-431636668605-cacentral1"
         Condition = {
           StringLike = { "s3:prefix" = ["spotter/*"] }
         }
@@ -193,7 +193,7 @@ resource "aws_iam_role_policy" "github_actions_deploy" {
         Sid      = "TerraformStateObjects"
         Effect   = "Allow"
         Action   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
-        Resource = "arn:aws:s3:::rollcall-tfstate-431636668605-cacentral1/spotter/*"
+        Resource = "arn:aws:s3:::spotter-tfstate-431636668605-cacentral1/spotter/*"
       },
       {
         Sid      = "SpotterSecrets"

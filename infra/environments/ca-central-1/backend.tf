@@ -9,9 +9,9 @@ terraform {
     }
   }
 
-  # Shares RollCall's state bucket under its own key; nothing else is shared.
+  # Spotter has its own state bucket; no Terraform state is shared with RollCall.
   backend "s3" {
-    bucket       = "rollcall-tfstate-431636668605-cacentral1"
+    bucket       = "spotter-tfstate-431636668605-cacentral1"
     key          = "spotter/ca-central-1/terraform.tfstate"
     region       = "ca-central-1"
     use_lockfile = true

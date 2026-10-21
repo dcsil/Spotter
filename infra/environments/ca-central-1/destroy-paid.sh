@@ -7,7 +7,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-export AWS_PROFILE="${AWS_PROFILE:-totally-spies_moaz}"
+export AWS_PROFILE="${AWS_PROFILE:-default}"
 
 set -a
 # shellcheck source=../../../.env
