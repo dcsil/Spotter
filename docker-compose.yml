@@ -17,7 +17,8 @@ services:
   # S3-compatible object storage for snapshots (S3 or Supabase Storage when deployed).
   storage:
     image: chrislusf/seaweedfs:3.80
-    command: server -s3 -dir=/data -volume.max=5
+    # Small volumes: the default preallocates 1 GB each.
+    command: server -s3 -dir=/data -volume.max=5 -master.volumeSizeLimitMB=64
     ports: ["8333:8333"]
     volumes: [storage-data:/data]
 

@@ -27,12 +27,14 @@ If you already run Postgres on port 5432, set `POSTGRES_PORT=55432` in `.env` an
 
 | Who | Auth | Routes |
 |---|---|---|
-| Supervisor (dashboard) | `Authorization: Bearer <token>` from `POST /v1/auth/login` | `GET /v1/auth/me`, `GET /v1/events/{id}`, `GET /v1/incidents?status=new`, `GET /v1/incidents/{id}`, `GET /v1/incidents/{id}/snapshot` |
-| Worker | `X-Worker-Key` header | `GET /v1/worker/video-sessions/{id}` |
+| Supervisor (dashboard) | `Authorization: Bearer <token>` from `POST /v1/auth/login` | `GET /v1/auth/me`, `GET /v1/events/{id}`, `GET /v1/incidents?status=new`, `GET /v1/incidents/{id}`, `GET /v1/incidents/{id}/snapshot`, `POST /v1/incidents/{id}/seen`, `POST /v1/incidents/{id}/dispatch`, `POST /v1/incidents/{id}/dismiss` |
+| Worker | `X-Worker-Key` header | `GET /v1/worker/video-sessions/{id}`, `POST /v1/detections` |
 
 Missing or invalid login is 401; a wrong worker key is 403. The login checks `SUPERVISOR_EMAIL` / `SUPERVISOR_PASSWORD`, and tokens last 12 hours. Until `JWT_SECRET`, `SUPERVISOR_PASSWORD` and `WORKER_API_KEY` are set, nobody gets in.
 
-The contract is `contracts/openapi.json`. Regenerate it after changing a route: `uv run python -m app.export_openapi`.
+`POST /v1/detections` is multipart: a `detection` field with JSON matching `contracts/detection-event.v1.schema.json`, and an optional `snapshot` JPEG (5 MB max). Each detection becomes one incident; sending the same `detection_id` again returns the first incident with `duplicate: true`. A decision is final: a second dispatch or dismiss is 409.
+
+The contracts are `contracts/openapi.json` and `contracts/detection-event.v1.schema.json`. Regenerate them after changing a route: `uv run python -m app.export_contracts`.
 
 ## Layout
 
