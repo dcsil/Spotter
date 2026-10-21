@@ -15,3 +15,9 @@ This file tracks deliberate simplifications and open gaps for Demo 1. See #15.
 - The backend login proxy returns a Supabase access token but does not implement refresh/logout endpoints. Sign in again when it expires, or use Supabase client session management.
 - JWT verification uses Supabase asymmetric signing keys (ES256/RS256); legacy shared-secret signing is not supported. Already-issued tokens remain valid until expiry unless signing keys are revoked.
 - Snapshot storage remains configured separately from the database; switching PostgreSQL to Supabase does not migrate JPEG objects.
+
+## Dashboard (#11)
+
+- The event map is a placeholder with a zone pin. It stays that way until `map_image_ref` points at a stored map and the API can serve it.
+- The dashboard signs in via `POST /v1/auth/login` (Supabase-backed proxy); the UI stores the token in session storage and does not refresh it automatically.
+- The alert feed polls every 1.5 s instead of pushing updates.
