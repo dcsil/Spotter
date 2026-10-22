@@ -3,6 +3,7 @@ import random
 import time
 
 import httpx
+from pydantic import ValidationError
 
 from worker.breach import BreachRule, Zone
 from worker.config import Settings
@@ -73,6 +74,17 @@ def run(settings: Settings) -> None:
         sender.close(timeout_s=None if finished else 10)
 
 
+def load_settings() -> Settings:
+    try:
+        return Settings()
+    except ValidationError as e:
+        problems = "; ".join(f"{'.'.join(map(str, err['loc'])).upper()}: {err['msg']}" for err in e.errors())
+        raise SystemExit(f"bad settings: {problems}") from None
+
+
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-    run(Settings())
+    try:
+        run(load_settings())
+    except KeyboardInterrupt:
+        log.info("stopped")

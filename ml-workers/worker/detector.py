@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import numpy as np
 from ultralytics import YOLO
 
@@ -9,6 +11,7 @@ IMGSZ = 960
 # Low on purpose: ByteTrack needs weak detections to keep tracks alive.
 MIN_CONFIDENCE = 0.1
 PERSON = 0
+TRACKER = str(Path(__file__).with_name("bytetrack.yaml"))
 
 
 class PersonTracker:
@@ -23,7 +26,7 @@ class PersonTracker:
             classes=[PERSON],
             conf=MIN_CONFIDENCE,
             imgsz=IMGSZ,
-            tracker="bytetrack.yaml",
+            tracker=TRACKER,
             device=self.device,
             verbose=False,
         )[0].boxes

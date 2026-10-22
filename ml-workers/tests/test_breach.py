@@ -59,3 +59,8 @@ def test_one_alert_per_track_until_cooldown():
 def test_tracks_are_independent():
     rule = BreachRule([LEFT_HALF], required_frames=1)
     assert {b.track.id for b in rule.update([inside(1), inside(2), outside(3)], 100, 100, 0)} == {1, 2}
+
+
+def test_cooldown_is_inside_the_api_fold_window():
+    # The API folds repeats of a track within 60 s; re-alerting sooner keeps a loiterer to one incident.
+    assert BreachRule([LEFT_HALF]).cooldown_s < 60
