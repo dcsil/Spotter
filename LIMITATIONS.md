@@ -32,3 +32,12 @@ This file tracks deliberate simplifications and open gaps for Demo 1. See #15.
 - `captured_at` is when the frame reached the worker, not when the drone filmed it, so alert latency excludes the drone-to-worker delay.
 - Zones are loaded when the worker starts; editing a zone needs a worker restart.
 - If the API is down for more than about a minute, detections from that time are logged but not delivered.
+
+## Eval harness (#12)
+
+- Recall is measured on 16 hand-labelled breach windows across 4 clips, so it is a small-sample estimate.
+- In file mode `captured_at` is when the worker read the frame, so detection latency excludes the drone-to-worker delay and is not comparable to live streams.
+- Display latency only covers incidents a supervisor actually opened (`first_seen_at` set) in the CUJ event; it is empty until a CUJ run happens.
+- The eval event stores only the first zone segment as its API polygon (snapshot outline and pin). Detection uses the time-segmented `worker/zones/*.json` through `ZONES_FILE`, which is eval-only and file-only.
+- Eval runs write real incidents and snapshots to the deployed database under `evt_eval_demo1`. The dashboard filters by `event_id` so they stay out of the supervisor feed, but nothing deletes them automatically.
+- The eval needs `uv`, `ffprobe`, the gitignored clips in `data/footage/` and the deployed `CORE_API_URL`, `WORKER_API_KEY` and `DATABASE_URL`; it is not run in CI.

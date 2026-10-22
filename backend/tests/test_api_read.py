@@ -51,6 +51,12 @@ def test_list_and_filter_incidents(api, auth, session):
     assert only["has_snapshot"] is False
 
 
+def test_filter_incidents_by_event(api, auth, session):
+    add_incident(session)
+    assert len(api.get("/v1/incidents?event_id=evt_demo1", headers=auth).json()) == 1
+    assert api.get("/v1/incidents?event_id=evt_other", headers=auth).json() == []
+
+
 def test_get_incident(api, auth, session):
     incident = add_incident(session)
     assert api.get(f"/v1/incidents/{incident.id}", headers=auth).json()["track_id"] == 7

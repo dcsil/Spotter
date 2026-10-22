@@ -9,6 +9,7 @@ from worker.config import Settings
 from worker.detector import PersonTracker
 from worker.publisher import Sender, build_event, encode_snapshot
 from worker.source import frames
+from worker.zones_file import ClipZones
 
 log = logging.getLogger("worker")
 
@@ -41,6 +42,14 @@ def run(settings: Settings) -> None:
         log.warning("no zones on %s; nothing to watch", settings.video_session_id)
     log.info("watching %d zone(s) on %s for event %s", len(zones), settings.video_session_id, assignment["event_id"])
 
+    clip_zones = None
+    if settings.zones_file:
+        if "://" in settings.video_source_url:
+            raise SystemExit("ZONES_FILE only works with a video file, not a live stream")
+        clip_zones = ClipZones(settings.zones_file, settings.video_session_id)
+        if missing := clip_zones.zone_ids - {z.id for z in zones}:
+            raise SystemExit(f"zones in {settings.zones_file} unknown to the API: {sorted(missing)}")
+
     tracker = PersonTracker(settings.device)
     rule = BreachRule(zones)
     sender = Sender(api, settings.alert_log)
@@ -52,6 +61,8 @@ def run(settings: Settings) -> None:
             h, w = frame.image.shape[:2]
             # Clip time for files, so eval results don't depend on CPU speed.
             now = frame.media_time_s if frame.media_time_s is not None else time.monotonic()
+            if clip_zones is not None:
+                rule.zones = clip_zones.active_at(now)
             for breach in rule.update(tracker.track(frame.image), w, h, now):
                 event = build_event(
                     breach=breach,

@@ -12,7 +12,7 @@ const eventId = import.meta.env.VITE_EVENT_ID ?? "evt_demo1";
 
 export default function Dashboard({ token }: { token: string }) {
   const { supervisor, logout } = useAuth();
-  const { incidents, error, refresh } = useIncidentPoll(token);
+  const { incidents, error, refresh } = useIncidentPoll(token, eventId);
   const [event, setEvent] = useState<EventDetails | null>(null);
   const [eventError, setEventError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);

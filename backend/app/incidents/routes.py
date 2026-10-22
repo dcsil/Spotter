@@ -57,11 +57,16 @@ def get_or_404(session: Session, incident_id: uuid.UUID, lock: bool = False) -> 
 
 @router.get("", response_model=list[IncidentOut])
 def list_incidents(
-    session: SessionDep, status: IncidentStatus | None = None, limit: Annotated[int, Query(ge=1, le=200)] = 50
+    session: SessionDep,
+    status: IncidentStatus | None = None,
+    event_id: str | None = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> list[IncidentOut]:
     query = select(Incident, EventZone).join(EventZone).order_by(col(Incident.created_at).desc()).limit(limit)
     if status is not None:
         query = query.where(Incident.status == status)
+    if event_id is not None:
+        query = query.where(EventZone.event_id == event_id)
     return [to_out(i, z) for i, z in session.exec(query).all()]
 
 
