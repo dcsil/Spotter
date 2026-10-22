@@ -20,9 +20,10 @@ It reads `WORKER_API_KEY` from the repo `.env`. Other settings, from the environ
 
 | Variable | Default | |
 |---|---|---|
-| `VIDEO_SOURCE_URL` | `rtsp://localhost:8554/drone1` | A file path also works (eval) |
+| `VIDEO_SOURCE_URL` | required | RTSP URL of the stream, or a file path (eval) |
 | `VIDEO_SESSION_ID` | `drone1` | Which video session's zones to watch |
-| `CORE_API_URL` | `http://localhost:8000` | |
+| `CORE_API_URL` | required | Public https URL of the Core API |
+| `ZONES_FILE` | off | Eval only, files only: `worker/zones/<clip>.json`. Time-segmented pixel zones replace the API polygons; zone ids are `<VIDEO_SESSION_ID>-<zone id>` and must exist in the API. |
 | `DEVICE` | `cpu` | `mps` on Apple Silicon, `0` for the first CUDA GPU |
 | `FRAME_STRIDE` | `3` | Files only: run the model on every Nth frame. Live streams always use the newest frame. |
 | `ALERT_LOG` | off | Append each detection as a JSON line, for the eval (#12) |
@@ -33,6 +34,8 @@ For the eval, run on a clip file. It processes the clip once, sends everything, 
 mkdir -p ../eval/runs
 VIDEO_SOURCE_URL=../data/footage/okutama-2.1.1-1080p.mp4 ALERT_LOG=../eval/runs/alerts.jsonl uv run python -m worker.main
 ```
+
+The full eval (every labelled clip, scoring, results file) is one command from the repo root: `uv run eval/run_eval.py`. See `eval/README.md`.
 
 ## How a breach is decided
 

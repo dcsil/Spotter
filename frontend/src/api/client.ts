@@ -73,8 +73,11 @@ export function getEvent(token: string, eventId: string) {
   return json<EventDetails>(`/v1/events/${eventId}`, { token });
 }
 
-export function listNewIncidents(token: string) {
-  return json<Incident[]>("/v1/incidents?status=new", { token });
+export function listNewIncidents(token: string, eventId: string) {
+  return json<Incident[]>(
+    `/v1/incidents?status=new&event_id=${encodeURIComponent(eventId)}`,
+    { token },
+  );
 }
 
 export function markSeen(token: string, id: string) {

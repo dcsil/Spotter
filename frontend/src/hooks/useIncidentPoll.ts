@@ -4,7 +4,7 @@ import type { Incident } from "../api/types";
 
 const POLL_MS = 1500;
 
-export function useIncidentPoll(token: string) {
+export function useIncidentPoll(token: string, eventId: string) {
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
@@ -14,7 +14,7 @@ export function useIncidentPoll(token: string) {
 
     async function poll() {
       try {
-        const next = await listNewIncidents(token);
+        const next = await listNewIncidents(token, eventId);
         if (cancelled) return;
         setIncidents(next);
         setError(null);
@@ -31,7 +31,7 @@ export function useIncidentPoll(token: string) {
       cancelled = true;
       clearInterval(id);
     };
-  }, [token, tick]);
+  }, [token, eventId, tick]);
 
   /** Poll again right away, e.g. after a decision. */
   const refresh = useCallback(() => setTick((n) => n + 1), []);

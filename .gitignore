@@ -29,6 +29,7 @@ dist/
 # Eval outputs that are regenerated (results-*.md is committed)
 eval/runs/
 eval/.scratch/
+eval/runs/
 eval/zone_analyzer/.venv/
 eval/zone_analyzer/*.pt
 
