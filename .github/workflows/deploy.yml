@@ -1,0 +1,191 @@
+name: Deploy to AWS
+
+on:
+  push:
+    tags:
+      - "v*"
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  AWS_REGION: ca-central-1
+  TF_DIR: infra/environments/ca-central-1
+  TF_VERSION: "1.16.4"
+  # Secrets live in GitHub (secrets.*); non-secret Supabase settings in repository variables (vars.*).
+  TF_VAR_database_url: ${{ secrets.DATABASE_URL }}
+  TF_VAR_direct_url: ${{ secrets.DIRECT_URL }}
+  TF_VAR_supabase_publishable_key: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+  TF_VAR_worker_api_key: ${{ secrets.WORKER_API_KEY }}
+  TF_VAR_supabase_url: ${{ vars.SUPABASE_URL }}
+  TF_VAR_supabase_jwks_url: ${{ vars.SUPABASE_JWKS_URL }}
+  TF_VAR_supervisor_email: ${{ vars.SUPERVISOR_EMAIL }}
+
+jobs:
+  tag-on-main:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Release tags must point at a commit on main
+        run: |
+          git fetch origin main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::Release tags can only be created from commits on main."
+            exit 1
+          fi
+
+  ci:
+    needs: tag-on-main
+    uses: ./.github/workflows/ci.yml
+
+  infrastructure:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      custom_domain: ${{ steps.out.outputs.custom_domain }}
+      cloudfront_domain: ${{ steps.out.outputs.cloudfront_domain }}
+      ecr_repository_url: ${{ steps.out.outputs.ecr_repository_url }}
+      ecs_cluster: ${{ steps.out.outputs.ecs_cluster }}
+      ecs_service: ${{ steps.out.outputs.ecs_service }}
+      s3_bucket_name: ${{ steps.out.outputs.s3_bucket_name }}
+      distribution_id: ${{ steps.out.outputs.distribution_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - name: Terraform apply (keeps the running image; the new one is rolled out after it's pushed)
+        working-directory: ${{ env.TF_DIR }}
+        run: |
+          terraform init -input=false
+          terraform apply -input=false -auto-approve
+      - id: out
+        working-directory: ${{ env.TF_DIR }}
+        run: |
+          {
+            echo "custom_domain=$(terraform output -raw custom_domain_name)"
+            echo "cloudfront_domain=$(terraform output -raw cloudfront_domain_name)"
+            echo "ecr_repository_url=$(terraform output -raw ecr_repository_url)"
+            echo "ecs_cluster=$(terraform output -raw ecs_cluster_name)"
+            echo "ecs_service=$(terraform output -raw ecs_service_name)"
+            echo "s3_bucket_name=$(terraform output -raw s3_bucket_name)"
+            echo "distribution_id=$(terraform output -raw distribution_id)"
+          } >> "$GITHUB_OUTPUT"
+
+  backend-image:
+    needs: infrastructure
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - uses: aws-actions/amazon-ecr-login@v2
+      - name: Build and push the release image, and move latest to it
+        env:
+          REPO: ${{ needs.infrastructure.outputs.ecr_repository_url }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          docker build --platform linux/amd64 --build-context config=config -t "$REPO:$TAG" -t "$REPO:latest" backend
+          docker push "$REPO:$TAG"
+          docker push "$REPO:latest"
+
+  backend-rollout:
+    needs: [infrastructure, backend-image]
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+      - name: Point the ECS service at the release image
+        working-directory: ${{ env.TF_DIR }}
+        env:
+          TF_VAR_backend_image_tag: ${{ github.ref_name }}
+        run: |
+          terraform init -input=false
+          terraform apply -input=false -auto-approve
+      - name: Wait for the rollout
+        run: |
+          aws ecs wait services-stable \
+            --cluster "${{ needs.infrastructure.outputs.ecs_cluster }}" \
+            --services "${{ needs.infrastructure.outputs.ecs_service }}"
+
+  frontend:
+    needs: infrastructure
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build
+        working-directory: frontend
+        env:
+          # The API is served from the same domain through CloudFront (/v1/*, /health).
+          VITE_API_URL: https://${{ needs.infrastructure.outputs.custom_domain }}
+        run: |
+          npm ci
+          npm run build
+      - name: Upload and invalidate the CDN cache
+        env:
+          BUCKET: ${{ needs.infrastructure.outputs.s3_bucket_name }}
+          DISTRIBUTION: ${{ needs.infrastructure.outputs.distribution_id }}
+        run: |
+          aws s3 sync frontend/dist/ "s3://$BUCKET/" --delete
+          aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION" --paths "/*"
+
+  smoke-test:
+    needs: [infrastructure, backend-rollout, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dashboard and API answer through CloudFront
+        env:
+          CLOUDFRONT: ${{ needs.infrastructure.outputs.cloudfront_domain }}
+          DOMAIN: ${{ needs.infrastructure.outputs.custom_domain }}
+        run: |
+          get() { curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 10 "$1"; }
+          get "https://$CLOUDFRONT/" > /dev/null
+          get "https://$CLOUDFRONT/health"
+          # 401 without a login proves /v1/* reaches the API rather than the frontend bucket.
+          code=$(curl --silent --output /dev/null --write-out '%{http_code}' "https://$CLOUDFRONT/v1/auth/me")
+          [ "$code" = 401 ] || { echo "::error::/v1/auth/me returned $code, expected 401"; exit 1; }
+          if getent hosts "$DOMAIN" > /dev/null; then
+            get "https://$DOMAIN/health"
+          else
+            echo "::warning::$DOMAIN does not resolve yet. Point it at $CLOUDFRONT."
+          fi

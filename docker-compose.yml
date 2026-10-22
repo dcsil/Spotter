@@ -23,7 +23,10 @@ services:
     volumes: [storage-data:/data]
 
   backend:
-    build: ./backend
+    build:
+      context: ./backend
+      additional_contexts:
+        config: ./config
     env_file: [.env]
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql://spotter:spotter@db:5432/spotter}

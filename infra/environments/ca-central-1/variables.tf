@@ -1,0 +1,100 @@
+variable "project" {
+  description = "Project name, used in every resource name"
+  type        = string
+}
+
+variable "environment" {
+  description = "Environment name"
+  type        = string
+}
+
+variable "region" {
+  description = "AWS region"
+  type        = string
+  default     = "ca-central-1"
+}
+
+variable "vpc_cidr" {
+  description = "CIDR block for the VPC"
+  type        = string
+}
+
+variable "backend_image_tag" {
+  description = "Backend image tag to deploy; CI sets it to the release tag"
+  type        = string
+  default     = "latest"
+}
+
+variable "backend_desired_count" {
+  description = "Number of backend tasks"
+  type        = number
+}
+
+variable "github_allowed_subjects" {
+  description = "GitHub OIDC subjects allowed to assume the deploy role"
+  type        = list(string)
+}
+
+variable "custom_domain_name" {
+  description = "Public domain served by CloudFront"
+  type        = string
+}
+
+variable "backend_domain_name" {
+  description = "Domain pointing at the ALB, used as CloudFront's backend origin"
+  type        = string
+}
+
+variable "acm_certificate_arn" {
+  description = "ACM certificate in us-east-1 for the CloudFront domain"
+  type        = string
+}
+
+variable "alb_certificate_arn" {
+  description = "ACM certificate in ca-central-1 for the ALB HTTPS listener"
+  type        = string
+}
+
+variable "snapshot_retention_days" {
+  description = "Days before incident snapshots are deleted"
+  type        = number
+}
+
+variable "supabase_url" {
+  description = "Supabase project URL"
+  type        = string
+}
+
+variable "supabase_jwks_url" {
+  description = "Supabase JWKS URL used to verify logins"
+  type        = string
+}
+
+variable "supervisor_email" {
+  description = "Email of the supervisor account allowed to use the dashboard"
+  type        = string
+}
+
+variable "database_url" {
+  description = "Supabase pooled connection string (runtime)"
+  type        = string
+  sensitive   = true
+}
+
+variable "direct_url" {
+  description = "Supabase direct connection string (migrations)"
+  type        = string
+  sensitive   = true
+}
+
+variable "supabase_publishable_key" {
+  description = "Supabase publishable key"
+  type        = string
+  sensitive   = true
+}
+
+variable "worker_api_key" {
+  description = "Shared key the ML worker sends as X-Worker-Key"
+  type        = string
+  sensitive   = true
+}

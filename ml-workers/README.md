@@ -1,3 +1,57 @@
 # ml-workers
 
-Detection worker. See #8.
+Detection worker (#8). Reads the drone stream, finds people with YOLO + ByteTrack, and reports zone breaches to the Core API. It never touches the database or storage.
+
+```
+stream → YOLO + ByteTrack → feet inside a zone for 3 frames → POST /v1/detections (JSON + snapshot)
+```
+
+## Run it
+
+Runs on the host, not in Docker, so it can use the GPU. Needs the API and the stream running (`docker compose up -d`, see `media/README.md`).
+
+```sh
+cd ml-workers
+uv sync
+uv run python -m worker.main
+```
+
+It reads `WORKER_API_KEY` from the repo `.env`. Other settings, from the environment or `ml-workers/.env`:
+
+| Variable | Default | |
+|---|---|---|
+| `VIDEO_SOURCE_URL` | `rtsp://localhost:8554/drone1` | A file path also works (eval) |
+| `VIDEO_SESSION_ID` | `drone1` | Which video session's zones to watch |
+| `CORE_API_URL` | `http://localhost:8000` | |
+| `DEVICE` | `cpu` | `mps` on Apple Silicon, `0` for the first CUDA GPU |
+| `FRAME_STRIDE` | `3` | Files only: run the model on every Nth frame. Live streams always use the newest frame. |
+| `ALERT_LOG` | off | Append each detection as a JSON line, for the eval (#12) |
+
+For the eval, run on a clip file. It processes the clip once, sends everything, and exits; detections carry `media_time_s`:
+
+```sh
+mkdir -p ../eval/runs
+VIDEO_SOURCE_URL=../data/footage/okutama-2.1.1-1080p.mp4 ALERT_LOG=../eval/runs/alerts.jsonl uv run python -m worker.main
+```
+
+## How a breach is decided
+
+- A person's position is the bottom-centre of their box (their feet), as a fraction of the frame.
+- Feet inside a zone for 3 processed frames in a row is a breach. Leaving the zone resets the count.
+- The same person in the same zone alerts at most once a minute. The API also folds repeats into one incident.
+- Snapshots show the zone outline and the person's box. No face crops or identity features.
+
+## When things go wrong
+
+- **Slow model:** a reader thread keeps only the newest frame, so the worker skips frames instead of falling behind the stream.
+- **API slow or down:** detections are sent in the background and retried for about a minute with the same `detection_id` (the API drops duplicates), so watching never pauses. Rejections (4xx) aren't retried.
+- **Wrong key or session id:** the worker stops with a message instead of retrying.
+- **Restart:** track IDs get a random per-run offset, so a new run's track 7 isn't folded into the last run's track 7.
+
+The detection payload is `contracts/detection-event.v1.schema.json`; a test checks the worker's messages against it.
+
+## Tests
+
+```sh
+uv run pytest && uv run ruff check . && uv run ruff format --check .
+```
