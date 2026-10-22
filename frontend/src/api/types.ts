@@ -1,0 +1,56 @@
+export type IncidentStatus = "new" | "dispatched" | "dismissed";
+
+export interface Incident {
+  id: string;
+  zone_id: string;
+  zone_name: string;
+  type: string;
+  confidence: number;
+  track_id: number;
+  status: IncidentStatus;
+  has_snapshot: boolean;
+  detection_count: number;
+  first_captured_at: string;
+  last_captured_at: string;
+  created_at: string;
+  first_seen_at: string | null;
+  decided_by: string | null;
+  decided_at: string | null;
+  dismiss_reason: string | null;
+}
+
+export interface Zone {
+  id: string;
+  name: string;
+  type: "restricted" | "monitor" | "landing";
+  video_session_id: string;
+  polygon: number[][];
+  pin_x: number;
+  pin_y: number;
+}
+
+export interface VideoSession {
+  id: string;
+  drone_id: string;
+  drone_name: string;
+  stream_path: string;
+}
+
+export interface EventDetails {
+  id: string;
+  name: string;
+  map_image_ref: string | null;
+  video_sessions: VideoSession[];
+  zones: Zone[];
+}
+
+export interface Supervisor {
+  id: string;
+  email: string;
+  name: string;
+}
+
+export interface TokenResponse {
+  access_token: string;
+  token_type: string;
+}

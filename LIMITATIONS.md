@@ -16,6 +16,12 @@ This file tracks deliberate simplifications and open gaps for Demo 1. See #15.
 - JWT verification uses Supabase asymmetric signing keys (ES256/RS256); legacy shared-secret signing is not supported. Already-issued tokens remain valid until expiry unless signing keys are revoked.
 - Snapshot storage remains configured separately from the database; switching PostgreSQL to Supabase does not migrate JPEG objects.
 
+## Dashboard (#11)
+
+- The event map is a placeholder with a zone pin. It stays that way until `map_image_ref` points at a stored map and the API can serve it.
+- The dashboard signs in via `POST /v1/auth/login` (Supabase-backed proxy); the UI stores the token in session storage and does not refresh it automatically.
+- The alert feed polls every 1.5 s instead of pushing updates.
+
 ## Detection worker (#8)
 
 - Pretrained COCO model (yolo11n): it finds no people in straight-down footage, so Demo 1 clips must be filmed at an angle. A drone-trained model (e.g. VisDrone) is a Demo 2 item.
