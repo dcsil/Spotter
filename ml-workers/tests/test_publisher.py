@@ -16,7 +16,7 @@ from worker.publisher import RETRY_DELAYS_S, Sender, build_event, encode_snapsho
 
 SCHEMA = json.loads((Path(__file__).resolve().parents[2] / "contracts" / "detection-event.v1.schema.json").read_text())
 BREACH = Breach(Zone("zone_restricted_1", [[0, 0], [1, 0], [1, 1]]), Track(7, (10.0, 20.0, 30.0, 90.0), 0.87654))
-EVENT = {"detection_id": "det_1", "zone_id": "z", "track_id": 1}
+EVENT = {"detection_id": "det_1", "type": "zone_breach", "zone_id": "z", "track_id": 1}
 
 
 def event(media_time_s=None):
@@ -112,3 +112,27 @@ def test_model_version_names_the_weights():
     from worker.detector import model_version
 
     assert model_version("../data/dronecrowd/topdown.pt") == "topdown-bytetrack"
+
+
+def test_crowding_event_has_count_and_no_track():
+    from worker.crowd import Crowding
+    from worker.publisher import build_crowding_event
+
+    crowding = Crowding(BREACH.zone, 2, [BREACH.track, BREACH.track, BREACH.track])
+    e = build_crowding_event(
+        crowding=crowding,
+        event_id="evt",
+        drone_id="drn",
+        video_session_id="drone2",
+        captured_at=datetime.now(UTC),
+        media_time_s=None,
+        model_version="topdown-bytetrack",
+        map_point=[0.4, 0.5],
+    )
+    assert e["type"] == "crowding" and e["people_count"] == 3 and "track_id" not in e
+    assert e["schema_version"] == "1.1" and e["map_point"] == [0.4, 0.5]
+    assert encode_snapshot(np.zeros((100, 100, 3), np.uint8), crowding) is not None
+
+
+def test_breach_without_map_point_stays_v1_0():
+    assert event()["schema_version"] == "1.0" and "map_point" not in event()

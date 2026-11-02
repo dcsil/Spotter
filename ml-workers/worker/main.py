@@ -6,8 +6,10 @@ import httpx
 
 from worker.breach import BreachRule, Zone
 from worker.config import Settings
+from worker.crowd import CrowdRule
 from worker.detector import PersonTracker, model_version
-from worker.publisher import Sender, build_event, encode_snapshot
+from worker.publisher import Sender, build_crowding_event, build_event, encode_snapshot
+from worker.sitemap import MapAlignment
 from worker.source import frames
 from worker.zones_file import ClipZones
 
@@ -52,6 +54,9 @@ def run(settings: Settings) -> None:
 
     tracker = PersonTracker(settings.device, settings.model_path, settings.imgsz)
     rule = BreachRule(zones)
+    crowd_rule = CrowdRule({z["id"]: z["capacity"] for z in assignment["zones"] if z.get("capacity") is not None})
+    site_map = MapAlignment.from_assignment(assignment)
+    version = model_version(settings.model_path)
     sender = Sender(api, settings.alert_log)
     track_base = random.randrange(2**31 // TRACKS_PER_RUN) * TRACKS_PER_RUN
 
@@ -63,18 +68,23 @@ def run(settings: Settings) -> None:
             now = frame.media_time_s if frame.media_time_s is not None else time.monotonic()
             if clip_zones is not None:
                 rule.zones = clip_zones.active_at(now)
-            for breach in rule.update(tracker.track(frame.image), w, h, now):
-                event = build_event(
-                    breach=breach,
-                    track_id=track_base + breach.track.id,
-                    event_id=assignment["event_id"],
-                    drone_id=assignment["drone_id"],
-                    video_session_id=settings.video_session_id,
-                    captured_at=frame.captured_at,
-                    media_time_s=frame.media_time_s,
-                    model_version=model_version(settings.model_path),
-                )
+            tracks = tracker.track(frame.image)
+            common = {
+                "event_id": assignment["event_id"],
+                "drone_id": assignment["drone_id"],
+                "video_session_id": settings.video_session_id,
+                "captured_at": frame.captured_at,
+                "media_time_s": frame.media_time_s,
+                "model_version": version,
+            }
+            for breach in rule.update(tracks, w, h, now):
+                where = site_map.project(breach.track.feet(w, h)) if site_map else None
+                event = build_event(breach=breach, track_id=track_base + breach.track.id, map_point=where, **common)
                 sender.submit(event, encode_snapshot(frame.image, breach))
+            for crowding in crowd_rule.update(rule.zones, tracks, w, h, now):
+                where = site_map.project(crowding.centre(w, h)) if site_map else None
+                event = build_crowding_event(crowding=crowding, map_point=where, **common)
+                sender.submit(event, encode_snapshot(frame.image, crowding))
             if processed % 100 == 0:
                 log.info("%.1f processed fps", processed / (time.monotonic() - started))
         finished = True
