@@ -1,6 +1,6 @@
 """Contract M2: share of held-out DroneCrowd frames where the people count is within ±20% of the label.
 
-Usage (from ml-workers/): uv run python ../eval/score_counts.py MODEL [--imgsz 1280]
+Usage (from ml-workers/): uv run python ../eval/score_counts.py MODEL [--imgsz 1920]
 """
 
 import argparse
@@ -17,13 +17,15 @@ DATA = ROOT / "data" / "dronecrowd" / "VisDrone2020-CC"
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("model")
-    ap.add_argument("--imgsz", type=int, default=1280)
+    ap.add_argument("--imgsz", type=int, default=1920)
     ap.add_argument("--conf", type=float, default=0.25)
     ap.add_argument("--device", default="mps")
+    # Pick settings on "val" (training scenes); report the contract number on "test" only.
+    ap.add_argument("--split", default="test", choices=["test", "val"])
     a = ap.parse_args()
 
     model = YOLO(a.model)
-    clips = [r["clip"] for r in csv.DictReader((ROOT / "eval" / "dronecrowd-split.csv").open()) if r["split"] == "test"]
+    clips = [r["clip"] for r in csv.DictReader((ROOT / "eval" / "dronecrowd-split.csv").open()) if r["split"] == a.split]
     passed = total = 0
     for c in clips:
         truth = Counter(int(line.split(",")[0]) for line in (DATA / "annotations" / f"{c}.txt").read_text().split())
@@ -37,7 +39,7 @@ def main():
         passed += clip_pass
         total += len(frames)
         print(f"{c}: {clip_pass}/{len(frames)} frames within ±20% (true ~{truth[frames[0]]}, counted {len(r.boxes)} on last frame)", flush=True)
-    print(f"M2 {Path(a.model).name} imgsz={a.imgsz}: {passed}/{total} = {passed / total:.0%} of held-out frames within ±20%")
+    print(f"{a.split} {Path(a.model).name} imgsz={a.imgsz} conf={a.conf}: {passed}/{total} = {passed / total:.0%} of frames within ±20%")
 
 
 if __name__ == "__main__":
