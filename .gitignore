@@ -5,6 +5,7 @@
 
 # Footage and data: never committed.
 data/
+ml-workers/runs/
 *.mp4
 *.mov
 *.avi

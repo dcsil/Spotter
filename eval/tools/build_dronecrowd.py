@@ -8,6 +8,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+import cv2
 import numpy as np
 
 # Whole places held out for testing (contract M2). Never trained on.
@@ -21,6 +22,9 @@ HELD_OUT = {
 VAL = ["00013", "00036", "00055", "00079", "00094", "00109"]
 TRAIN_EVERY = 3
 W, H = 1920, 1080
+# Train on native-resolution crops so people keep their real pixel size; the worker runs full frames at imgsz=1920.
+TILE = 640
+TILE_X, TILE_Y = (0, 640, 1280), (0, 440)
 
 
 def heads(path):
@@ -40,7 +44,23 @@ def boxes(points):
         d = np.sqrt(((p[:, None] - p[None]) ** 2).sum(-1))
         d.sort(axis=1)
         side = np.clip(0.6 * d[:, 1:4].mean(1), 6, 48)
-    return [(x / W, y / H, s / W, s / H) for (x, y), s in zip(p, side)]
+    return [(x, y, s) for (x, y), s in zip(p, side)]
+
+
+def write_tiles(image_path, points, out, split, name):
+    image = cv2.imread(str(image_path))
+    for tx in TILE_X:
+        for ty in TILE_Y:
+            inside = [(x - tx, y - ty, s) for x, y, s in boxes(points) if tx <= x < tx + TILE and ty <= y < ty + TILE]
+            if not inside:
+                continue
+            stem = f"{name}_{tx}_{ty}"
+            img = out / "images" / split / f"{stem}.jpg"
+            img.parent.mkdir(parents=True, exist_ok=True)
+            cv2.imwrite(str(img), image[ty : ty + TILE, tx : tx + TILE], [cv2.IMWRITE_JPEG_QUALITY, 92])
+            lbl = out / "labels" / split / f"{stem}.txt"
+            lbl.parent.mkdir(parents=True, exist_ok=True)
+            lbl.write_text("".join(f"0 {x / TILE:.6f} {y / TILE:.6f} {s / TILE:.6f} {s / TILE:.6f}\n" for x, y, s in inside))
 
 
 def main(src, out):
@@ -54,18 +74,11 @@ def main(src, out):
             continue
         frames = heads(src / "annotations" / f"{c}.txt")
         for f in sorted(frames)[::TRAIN_EVERY] if split == "train" else sorted(frames)[::5]:
-            name = f"{c}_{f:05d}"
-            img = out / "images" / split / f"{name}.jpg"
-            img.parent.mkdir(parents=True, exist_ok=True)
-            if not img.exists():
-                img.symlink_to((src / "sequences" / c / f"{f:05d}.jpg").resolve())
-            lbl = out / "labels" / split / f"{name}.txt"
-            lbl.parent.mkdir(parents=True, exist_ok=True)
-            lbl.write_text("".join(f"0 {x:.6f} {y:.6f} {w:.6f} {h:.6f}\n" for x, y, w, h in boxes(frames[f])))
+            write_tiles(src / "sequences" / c / f"{f:05d}.jpg", frames[f], out, split, f"{c}_{f:05d}")
     (out / "data.yaml").write_text(f"path: {out.resolve()}\ntrain: images/train\nval: images/val\nnames:\n  0: person\n")
     split_csv = Path(__file__).resolve().parents[1] / "dronecrowd-split.csv"
     with split_csv.open("w", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=["clip", "split", "scene"])
+        w = csv.DictWriter(fh, fieldnames=["clip", "split", "scene"], lineterminator="\n")
         w.writeheader()
         w.writerows(split_rows)
     counts = defaultdict(int)

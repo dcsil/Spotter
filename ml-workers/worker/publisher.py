@@ -11,7 +11,6 @@ import httpx
 import numpy as np
 
 from worker.breach import Breach
-from worker.detector import MODEL_VERSION
 
 log = logging.getLogger(__name__)
 # About a minute of retries covers an API restart. Sending is in the background, so this never blocks watching.
@@ -27,6 +26,7 @@ def build_event(
     video_session_id: str,
     captured_at: datetime,
     media_time_s: float | None,
+    model_version: str,
 ) -> dict:
     return {
         "schema_version": "1.0",
@@ -41,7 +41,7 @@ def build_event(
         "captured_at": captured_at.isoformat(),
         "inferred_at": datetime.now(UTC).isoformat(),
         "media_time_s": None if media_time_s is None else round(media_time_s, 3),
-        "model_version": MODEL_VERSION,
+        "model_version": model_version,
         "bbox": [round(v, 1) for v in breach.track.box],
     }
 
