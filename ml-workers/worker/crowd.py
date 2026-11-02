@@ -29,6 +29,10 @@ class CrowdRule:
         self, zones: Sequence[Zone], tracks: Sequence[Track], width: int, height: int, now: float
     ) -> list[Crowding]:
         alerts = []
+        # Forget zones that are no longer watched, so one coming back starts its hold again.
+        active = {z.id for z in zones}
+        self._over_since = {k: v for k, v in self._over_since.items() if k in active}
+        self._last_alert = {k: v for k, v in self._last_alert.items() if k in active}
         for zone in zones:
             capacity = self.capacities.get(zone.id)
             if capacity is None:

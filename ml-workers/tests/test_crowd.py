@@ -52,3 +52,10 @@ def test_map_alignment_moves_frame_points_onto_the_map():
 def test_no_alignment_in_assignment_means_no_map_point():
     assert MapAlignment.from_assignment({"zones": []}) is None
     assert MapAlignment.from_assignment({"map": {"image": "/maps/x.svg", "frame_points": [], "map_points": []}}) is None
+
+
+def test_zone_that_leaves_and_returns_waits_for_the_hold_again():
+    rule = CrowdRule({"z": 2}, hold_s=3)
+    rule.update([LEFT_HALF], people(3), 100, 100, 0)
+    rule.update([], people(3), 100, 100, 1)
+    assert rule.update([LEFT_HALF], people(3), 100, 100, 5) == []

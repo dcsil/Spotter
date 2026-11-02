@@ -53,8 +53,10 @@ def run(settings: Settings) -> None:
             raise SystemExit(f"zones in {settings.zones_file} unknown to the API: {sorted(missing)}")
 
     tracker = PersonTracker(settings.device, settings.model_path, settings.imgsz)
-    rule = BreachRule(zones)
     crowd_rule = CrowdRule({z["id"]: z["capacity"] for z in assignment["zones"] if z.get("capacity") is not None})
+    # A zone with a capacity is for crowding; one breach per person in a crowd would bury that alert.
+    rule = BreachRule([z for z in zones if z.id not in crowd_rule.capacities])
+    all_zones = zones
     site_map = MapAlignment.from_assignment(assignment)
     version = model_version(settings.model_path)
     sender = Sender(api, settings.alert_log)
@@ -67,7 +69,8 @@ def run(settings: Settings) -> None:
             # Clip time for files, so eval results don't depend on CPU speed.
             now = frame.media_time_s if frame.media_time_s is not None else time.monotonic()
             if clip_zones is not None:
-                rule.zones = clip_zones.active_at(now)
+                all_zones = clip_zones.active_at(now)
+                rule.zones = [z for z in all_zones if z.id not in crowd_rule.capacities]
             tracks = tracker.track(frame.image)
             common = {
                 "event_id": assignment["event_id"],
@@ -81,7 +84,7 @@ def run(settings: Settings) -> None:
                 where = site_map.project(breach.track.feet(w, h)) if site_map else None
                 event = build_event(breach=breach, track_id=track_base + breach.track.id, map_point=where, **common)
                 sender.submit(event, encode_snapshot(frame.image, breach))
-            for crowding in crowd_rule.update(rule.zones, tracks, w, h, now):
+            for crowding in crowd_rule.update(all_zones, tracks, w, h, now):
                 where = site_map.project(crowding.centre(w, h)) if site_map else None
                 event = build_crowding_event(crowding=crowding, map_point=where, **common)
                 sender.submit(event, encode_snapshot(frame.image, crowding))
