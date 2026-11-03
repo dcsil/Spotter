@@ -11,6 +11,7 @@ import httpx
 import numpy as np
 
 from worker.breach import Breach
+from worker.crowd import Crowding
 
 log = logging.getLogger(__name__)
 # About a minute of retries covers an API restart. Sending is in the background, so this never blocks watching.
@@ -27,37 +28,70 @@ def build_event(
     captured_at: datetime,
     media_time_s: float | None,
     model_version: str,
+    map_point: list[float] | None = None,
 ) -> dict:
+    event = _base(event_id, drone_id, video_session_id, breach.zone.id, captured_at, media_time_s, model_version)
+    event |= {
+        "track_id": track_id,
+        "type": "zone_breach",
+        "confidence": round(breach.track.confidence, 4),
+        "bbox": [round(v, 1) for v in breach.track.box],
+    }
+    if map_point is not None:
+        event |= {"schema_version": "1.1", "map_point": map_point}
+    return event
+
+
+def build_crowding_event(
+    *,
+    crowding: Crowding,
+    event_id: str,
+    drone_id: str,
+    video_session_id: str,
+    captured_at: datetime,
+    media_time_s: float | None,
+    model_version: str,
+    map_point: list[float] | None = None,
+) -> dict:
+    event = _base(event_id, drone_id, video_session_id, crowding.zone.id, captured_at, media_time_s, model_version)
+    return event | {
+        "schema_version": "1.1",
+        "type": "crowding",
+        "people_count": len(crowding.people),
+        "confidence": round(sum(t.confidence for t in crowding.people) / len(crowding.people), 4),
+        "map_point": map_point,
+    }
+
+
+def _base(event_id, drone_id, video_session_id, zone_id, captured_at, media_time_s, model_version) -> dict:
     return {
         "schema_version": "1.0",
         "detection_id": f"det_{uuid.uuid4().hex}",
         "event_id": event_id,
         "drone_id": drone_id,
         "video_session_id": video_session_id,
-        "zone_id": breach.zone.id,
-        "track_id": track_id,
-        "type": "zone_breach",
-        "confidence": round(breach.track.confidence, 4),
+        "zone_id": zone_id,
         "captured_at": captured_at.isoformat(),
         "inferred_at": datetime.now(UTC).isoformat(),
         "media_time_s": None if media_time_s is None else round(media_time_s, 3),
         "model_version": model_version,
-        "bbox": [round(v, 1) for v in breach.track.box],
     }
 
 
-def annotate(image: np.ndarray, breach: Breach) -> np.ndarray:
-    """Zone outline and the person's box. No face crops or identity features."""
+def annotate(image: np.ndarray, alert: Breach | Crowding) -> np.ndarray:
+    """Zone outline and the people's boxes. No face crops or identity features."""
     out = image.copy()
     h, w = out.shape[:2]
-    pts = np.array([[x * w, y * h] for x, y in breach.zone.polygon], dtype=np.int32)
+    pts = np.array([[x * w, y * h] for x, y in alert.zone.polygon], dtype=np.int32)
     cv2.polylines(out, [pts], isClosed=True, color=(0, 0, 255), thickness=3)
-    x1, y1, x2, y2 = (int(v) for v in breach.track.box)
-    cv2.rectangle(out, (x1, y1), (x2, y2), (0, 255, 255), 3)
+    people = alert.people if isinstance(alert, Crowding) else [alert.track]
+    for track in people:
+        x1, y1, x2, y2 = (int(v) for v in track.box)
+        cv2.rectangle(out, (x1, y1), (x2, y2), (0, 255, 255), 2 if len(people) > 1 else 3)
     return out
 
 
-def encode_snapshot(image: np.ndarray, breach: Breach) -> bytes | None:
+def encode_snapshot(image: np.ndarray, breach: Breach | Crowding) -> bytes | None:
     ok, jpeg = cv2.imencode(".jpg", annotate(image, breach), [cv2.IMWRITE_JPEG_QUALITY, 80])
     return jpeg.tobytes() if ok else None
 
@@ -112,8 +146,9 @@ class Sender:
                 log.exception("sending %s failed", event["detection_id"])
 
     def _record(self, event: dict, sent: bool) -> None:
+        who = f"track={event['track_id']}" if "track_id" in event else f"people={event['people_count']}"
         log.info(
-            "detection %s zone=%s track=%d sent=%s", event["detection_id"], event["zone_id"], event["track_id"], sent
+            "detection %s %s zone=%s %s sent=%s", event["detection_id"], event["type"], event["zone_id"], who, sent
         )
         if self.alert_file:
             self.alert_file.write(json.dumps(event | {"sent": sent}) + "\n")

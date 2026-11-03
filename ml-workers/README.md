@@ -25,6 +25,8 @@ It reads `WORKER_API_KEY` from the repo `.env`. Other settings, from the environ
 | `CORE_API_URL` | required | Public https URL of the Core API |
 | `ZONES_FILE` | off | Eval only, files only: `worker/zones/<clip>.json`. Time-segmented pixel zones replace the API polygons; zone ids are `<VIDEO_SESSION_ID>-<zone id>` and must exist in the API. |
 | `DEVICE` | `cpu` | `mps` on Apple Silicon, `0` for the first CUDA GPU |
+| `MODEL_PATH` | `yolo11n.pt` | Model weights. For straight-down crowds use the DroneCrowd fine-tune (#33) |
+| `IMGSZ` | `960` | Inference size. Use `1920` with the DroneCrowd fine-tune: it was trained on full-resolution crops |
 | `FRAME_STRIDE` | `3` | Files only: run the model on every Nth frame. Live streams always use the newest frame. |
 | `ALERT_LOG` | off | Append each detection as a JSON line, for the eval (#12) |
 

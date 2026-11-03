@@ -107,7 +107,7 @@ def load_alerts(path: Path, clip: str) -> list[Alert]:
         if not line.strip():
             continue
         e = json.loads(line)
-        if e.get("media_time_s") is None:
+        if e.get("media_time_s") is None or e.get("type", "zone_breach") != "zone_breach":
             continue
         zone_id = e["zone_id"].removeprefix(f"{e['video_session_id']}-")
         alerts.append(
