@@ -31,8 +31,6 @@ class PersonTracker:
             conf=MIN_CONFIDENCE,
             imgsz=self.imgsz,
             max_det=MAX_PEOPLE,
-            tracker="bytetrack.yaml",
-            imgsz=IMGSZ,
             tracker=TRACKER,
             device=self.device,
             verbose=False,
