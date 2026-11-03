@@ -10,11 +10,11 @@ MIN_CONFIDENCE = 0.1
 PERSON = 0
 # Dense crowds have hundreds of people; YOLO's default cap is 300.
 MAX_PEOPLE = 2000
+TRACKER = str(Path(__file__).with_name("bytetrack.yaml"))
 
 
 def model_version(model_path: str) -> str:
     return f"{Path(model_path).stem}-bytetrack"
-TRACKER = str(Path(__file__).with_name("bytetrack.yaml"))
 
 
 class PersonTracker:
