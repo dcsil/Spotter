@@ -1,0 +1,9 @@
+# Ultralytics' default ByteTrack settings, except where noted. Measured on the Okutama clips:
+# about half as many ID switches for the same person, with slightly more people tracked.
+tracker_type: bytetrack
+track_high_thresh: 0.25
+track_low_thresh: 0.1
+new_track_thresh: 0.3 # default 0.25: weak one-off detections no longer start a new track
+track_buffer: 30
+match_thresh: 0.95 # default 0.8: a person who moves between processed frames keeps their ID
+fuse_score: True

@@ -46,7 +46,8 @@ class Breach:
 class BreachRule:
     zones: list[Zone]
     required_frames: int = 3
-    cooldown_s: float = 60.0
+    # Shorter than the API's 60 s fold window, so a person who stays in the zone stays one incident.
+    cooldown_s: float = 30.0
     _streak: dict[tuple[str, int], int] = field(default_factory=dict, init=False)
     _last_alert: dict[tuple[str, int], float] = field(default_factory=dict, init=False)
 

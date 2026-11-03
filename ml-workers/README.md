@@ -30,7 +30,7 @@ It reads `WORKER_API_KEY` from the repo `.env`. Other settings, from the environ
 | `FRAME_STRIDE` | `3` | Files only: run the model on every Nth frame. Live streams always use the newest frame. |
 | `ALERT_LOG` | off | Append each detection as a JSON line, for the eval (#12) |
 
-For the eval, run on a clip file. It processes the clip once, sends everything, and exits; detections carry `media_time_s`:
+For the eval, run on a clip file. It processes the clip once, sends everything, and exits; detections carry `media_time_s`. Eval detections are real: they become incidents in whichever API `CORE_API_URL` points at.
 
 ```sh
 mkdir -p ../eval/runs
@@ -43,7 +43,8 @@ The full eval (every labelled clip, scoring, results file) is one command from t
 
 - A person's position is the bottom-centre of their box (their feet), as a fraction of the frame.
 - Feet inside a zone for 3 processed frames in a row is a breach. Leaving the zone resets the count.
-- The same person in the same zone alerts at most once a minute. The API also folds repeats into one incident.
+- The same person in the same zone alerts at most every 30 s. The API folds repeats within 60 s into the same incident, so someone who stays in the zone is one incident with a growing count.
+- Tracking uses `worker/bytetrack.yaml`, tuned so a person keeps the same ID more often (about half the ID switches of the default on our clips).
 - Snapshots show the zone outline and the person's box. No face crops or identity features.
 
 ## When things go wrong
@@ -52,6 +53,8 @@ The full eval (every labelled clip, scoring, results file) is one command from t
 - **API slow or down:** detections are sent in the background and retried for about a minute with the same `detection_id` (the API drops duplicates), so watching never pauses. Rejections (4xx) aren't retried.
 - **Wrong key or session id:** the worker stops with a message instead of retrying.
 - **Restart:** track IDs get a random per-run offset, so a new run's track 7 isn't folded into the last run's track 7.
+
+Measure latency with the worker's own timestamps (`captured_at` to `inferred_at`, then the API's `created_at` on the same machine). Docker on a Mac can run a few seconds off the host clock.
 
 The detection payload is `contracts/detection-event.v1.schema.json`; a test checks the worker's messages against it.
 
