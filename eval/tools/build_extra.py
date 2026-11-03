@@ -1,7 +1,8 @@
 """Add MovingDroneCrowd++ and VisDrone-DET to the training split built by build_dronecrowd.py.
 
 Neither dataset overlaps the held-out DroneCrowd scenes, so every labelled image goes to training.
-Usage: python eval/tools/build_extra.py data/dronecrowd/yolo --mdc data/mdc/MovingDroneCrowd++ --visdrone data/visdrone/*/
+Usage: python eval/tools/build_extra.py data/dronecrowd/yolo --mdc data/mdc/MovingDroneCrowd++ \
+    --visdrone data/visdrone/*/ --dronecrowd-full data/dronecrowd/full/test_data
 """
 
 import argparse
@@ -13,7 +14,7 @@ import cv2
 import scipy.io
 
 sys.path.insert(0, str(Path(__file__).parent))
-from build_dronecrowd import boxes, write_tiles  # noqa: E402
+from build_dronecrowd import boxes, write_tiles
 
 # MovingDroneCrowd ranges up to 4K; scale to DroneCrowd's 1920 width so heads are a similar size.
 MAX_WIDTH = 1920
@@ -56,7 +57,13 @@ def add_mdc(root, out):
             scale = min(1.0, MAX_WIDTH / image.shape[1])
             if scale < 1:
                 image = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
-            write_tiles(image, [(x * scale, y * scale, s * scale) for x, y, s in boxes], out, "train", f"mdc{scene}-{seq}_{f:05d}")
+            write_tiles(
+                image,
+                [(x * scale, y * scale, s * scale) for x, y, s in boxes],
+                out,
+                "train",
+                f"mdc{scene}-{seq}_{f:05d}",
+            )
             frames_done += 1
     return frames_done
 

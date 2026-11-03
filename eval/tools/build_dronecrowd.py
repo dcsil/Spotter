@@ -43,7 +43,7 @@ def boxes(points):
         d = np.sqrt(((p[:, None] - p[None]) ** 2).sum(-1))
         d.sort(axis=1)
         side = np.clip(0.6 * d[:, 1:4].mean(1), 6, 48)
-    return [(x, y, s) for (x, y), s in zip(p, side)]
+    return [(x, y, s) for (x, y), s in zip(p, side, strict=True)]
 
 
 def tile_starts(n):
@@ -83,8 +83,12 @@ def main(src, out):
             continue
         frames = heads(src / "annotations" / f"{c}.txt")
         for f in sorted(frames)[::TRAIN_EVERY] if split == "train" else sorted(frames)[::5]:
-            write_tiles(cv2.imread(str(src / "sequences" / c / f"{f:05d}.jpg")), boxes(frames[f]), out, split, f"dc{c}_{f:05d}")
-    (out / "data.yaml").write_text(f"path: {out.resolve()}\ntrain: images/train\nval: images/val\nnames:\n  0: person\n")
+            write_tiles(
+                cv2.imread(str(src / "sequences" / c / f"{f:05d}.jpg")), boxes(frames[f]), out, split, f"dc{c}_{f:05d}"
+            )
+    (out / "data.yaml").write_text(
+        f"path: {out.resolve()}\ntrain: images/train\nval: images/val\nnames:\n  0: person\n"
+    )
     split_csv = Path(__file__).resolve().parents[1] / "dronecrowd-split.csv"
     with split_csv.open("w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=["clip", "split", "scene"], lineterminator="\n")
