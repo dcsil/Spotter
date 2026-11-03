@@ -20,11 +20,10 @@ HELD_OUT = {
 }
 # Training-scene clips used only to pick the best epoch, so the held-out set stays untouched.
 VAL = ["00013", "00036", "00055", "00079", "00094", "00109"]
-TRAIN_EVERY = 3
+TRAIN_EVERY = 1
 W, H = 1920, 1080
 # Train on native-resolution crops so people keep their real pixel size; the worker runs full frames at imgsz=1920.
 TILE = 640
-TILE_X, TILE_Y = (0, 640, 1280), (0, 440)
 
 
 def heads(path):
@@ -47,20 +46,30 @@ def boxes(points):
     return [(x, y, s) for (x, y), s in zip(p, side)]
 
 
-def write_tiles(image_path, points, out, split, name):
-    image = cv2.imread(str(image_path))
-    for tx in TILE_X:
-        for ty in TILE_Y:
-            inside = [(x - tx, y - ty, s) for x, y, s in boxes(points) if tx <= x < tx + TILE and ty <= y < ty + TILE]
+def tile_starts(n):
+    starts = list(range(0, max(n - TILE, 0) + 1, TILE))
+    if starts[-1] + TILE < n:
+        starts.append(n - TILE)
+    return starts
+
+
+def write_tiles(image, sized, out, split, name):
+    """Cut an image into TILE crops at full resolution; sized is [(x, y, side)] head boxes in pixels."""
+    h, w = image.shape[:2]
+    for tx in tile_starts(w):
+        for ty in tile_starts(h):
+            inside = [(x - tx, y - ty, s) for x, y, s in sized if tx <= x < tx + TILE and ty <= y < ty + TILE]
             if not inside:
                 continue
+            crop = image[ty : ty + TILE, tx : tx + TILE]
+            ch, cw = crop.shape[:2]
             stem = f"{name}_{tx}_{ty}"
             img = out / "images" / split / f"{stem}.jpg"
             img.parent.mkdir(parents=True, exist_ok=True)
-            cv2.imwrite(str(img), image[ty : ty + TILE, tx : tx + TILE], [cv2.IMWRITE_JPEG_QUALITY, 92])
+            cv2.imwrite(str(img), crop, [cv2.IMWRITE_JPEG_QUALITY, 92])
             lbl = out / "labels" / split / f"{stem}.txt"
             lbl.parent.mkdir(parents=True, exist_ok=True)
-            lbl.write_text("".join(f"0 {x / TILE:.6f} {y / TILE:.6f} {s / TILE:.6f} {s / TILE:.6f}\n" for x, y, s in inside))
+            lbl.write_text("".join(f"0 {x / cw:.6f} {y / ch:.6f} {s / cw:.6f} {s / ch:.6f}\n" for x, y, s in inside))
 
 
 def main(src, out):
@@ -74,7 +83,7 @@ def main(src, out):
             continue
         frames = heads(src / "annotations" / f"{c}.txt")
         for f in sorted(frames)[::TRAIN_EVERY] if split == "train" else sorted(frames)[::5]:
-            write_tiles(src / "sequences" / c / f"{f:05d}.jpg", frames[f], out, split, f"{c}_{f:05d}")
+            write_tiles(cv2.imread(str(src / "sequences" / c / f"{f:05d}.jpg")), boxes(frames[f]), out, split, f"dc{c}_{f:05d}")
     (out / "data.yaml").write_text(f"path: {out.resolve()}\ntrain: images/train\nval: images/val\nnames:\n  0: person\n")
     split_csv = Path(__file__).resolve().parents[1] / "dronecrowd-split.csv"
     with split_csv.open("w", newline="") as fh:
