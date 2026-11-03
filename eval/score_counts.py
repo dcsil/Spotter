@@ -19,6 +19,8 @@ def main():
     ap.add_argument("model")
     ap.add_argument("--imgsz", type=int, default=1920)
     ap.add_argument("--conf", type=float, default=0.25)
+    # Box-merge overlap; dense crowds lose real neighbours when it is low.
+    ap.add_argument("--iou", type=float, default=0.7)
     ap.add_argument("--device", default="mps")
     # Pick settings on "val" (training scenes); report the contract number on "test" only.
     ap.add_argument("--split", default="test", choices=["test", "val"])
@@ -32,14 +34,14 @@ def main():
         frames = sorted(truth)
         clip_pass = 0
         for f in frames:
-            r = model.predict(DATA / "sequences" / c / f"{f:05d}.jpg", classes=[0], imgsz=a.imgsz, conf=a.conf,
+            r = model.predict(DATA / "sequences" / c / f"{f:05d}.jpg", classes=[0], imgsz=a.imgsz, conf=a.conf, iou=a.iou,
                               max_det=2000, device=a.device, verbose=False)[0]
             ok = abs(len(r.boxes) - truth[f]) <= 0.2 * truth[f]
             clip_pass += ok
         passed += clip_pass
         total += len(frames)
         print(f"{c}: {clip_pass}/{len(frames)} frames within ±20% (true ~{truth[frames[0]]}, counted {len(r.boxes)} on last frame)", flush=True)
-    print(f"{a.split} {Path(a.model).name} imgsz={a.imgsz} conf={a.conf}: {passed}/{total} = {passed / total:.0%} of frames within ±20%")
+    print(f"{a.split} {Path(a.model).name} imgsz={a.imgsz} conf={a.conf} iou={a.iou}: {passed}/{total} = {passed / total:.0%} of frames within ±20%")
 
 
 if __name__ == "__main__":
