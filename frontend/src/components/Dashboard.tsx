@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { getEvent } from "../api/client";
 import type { EventDetails } from "../api/types";
 import { useAuth } from "../auth/AuthProvider";
@@ -67,15 +67,11 @@ export default function Dashboard({ token }: { token: string }) {
 
         <div className="column">
           {selected ? (
-            <>
-              <IncidentDetail key={selected.id} token={token} incident={selected} />
-              <DecisionControls
-                key={selected.id}
-                token={token}
-                incidentId={selected.id}
-                onDone={refresh}
-              />
-            </>
+            // One key on the wrapper: sibling keys must be unique, or React keeps stale panels.
+            <Fragment key={selected.id}>
+              <IncidentDetail token={token} incident={selected} />
+              <DecisionControls token={token} incidentId={selected.id} onDone={refresh} />
+            </Fragment>
           ) : (
             <section className="panel">
               <p className="hint">Waiting for alerts…</p>
