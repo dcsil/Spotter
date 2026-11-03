@@ -28,7 +28,7 @@ This file tracks deliberate simplifications and open gaps for Demo 1. See #15.
 - Ultralytics YOLO is AGPL-3.0. Fine for the course; a commercial build needs a licence or an Apache-2.0 model such as YOLOX.
 - Zones are drawn on the video frame, so they drift when the drone moves. Fixing this needs camera pose or GPS.
 - When the model is slower than the stream, frames are skipped, so a very short breach can be missed.
-- A person who is lost and found again gets a new track ID and can alert again.
+- A person who is lost and found again gets a new track ID and can alert again. Tuning ByteTrack halved this on our clips, but it still happens, more when the worker is slow or the stream just reconnected.
 - `captured_at` is when the frame reached the worker, not when the drone filmed it, so alert latency excludes the drone-to-worker delay.
 - Zones are loaded when the worker starts; editing a zone needs a worker restart.
 - If the API is down for more than about a minute, detections from that time are logged but not delivered.

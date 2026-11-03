@@ -14,6 +14,7 @@ MAX_PEOPLE = 2000
 
 def model_version(model_path: str) -> str:
     return f"{Path(model_path).stem}-bytetrack"
+TRACKER = str(Path(__file__).with_name("bytetrack.yaml"))
 
 
 class PersonTracker:
@@ -31,6 +32,8 @@ class PersonTracker:
             imgsz=self.imgsz,
             max_det=MAX_PEOPLE,
             tracker="bytetrack.yaml",
+            imgsz=IMGSZ,
+            tracker=TRACKER,
             device=self.device,
             verbose=False,
         )[0].boxes
