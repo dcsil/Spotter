@@ -5,19 +5,23 @@ from ultralytics import YOLO
 
 from worker.breach import Track
 
-MODEL = "yolo11n.pt"
-MODEL_VERSION = "yolo11n-coco-bytetrack"
-IMGSZ = 960
 # Low on purpose: ByteTrack needs weak detections to keep tracks alive.
 MIN_CONFIDENCE = 0.1
 PERSON = 0
+# Dense crowds have hundreds of people; YOLO's default cap is 300.
+MAX_PEOPLE = 2000
 TRACKER = str(Path(__file__).with_name("bytetrack.yaml"))
 
 
+def model_version(model_path: str) -> str:
+    return f"{Path(model_path).stem}-bytetrack"
+
+
 class PersonTracker:
-    def __init__(self, device: str) -> None:
-        self.model = YOLO(MODEL)
+    def __init__(self, device: str, model_path: str = "yolo11n.pt", imgsz: int = 960) -> None:
+        self.model = YOLO(model_path)
         self.device = device
+        self.imgsz = imgsz
 
     def track(self, image: np.ndarray) -> list[Track]:
         boxes = self.model.track(
@@ -25,7 +29,8 @@ class PersonTracker:
             persist=True,
             classes=[PERSON],
             conf=MIN_CONFIDENCE,
-            imgsz=IMGSZ,
+            imgsz=self.imgsz,
+            max_det=MAX_PEOPLE,
             tracker=TRACKER,
             device=self.device,
             verbose=False,

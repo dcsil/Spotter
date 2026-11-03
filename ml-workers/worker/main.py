@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from worker.breach import BreachRule, Zone
 from worker.config import Settings
-from worker.detector import PersonTracker
+from worker.detector import PersonTracker, model_version
 from worker.publisher import Sender, build_event, encode_snapshot
 from worker.source import frames
 from worker.zones_file import ClipZones
@@ -51,7 +51,7 @@ def run(settings: Settings) -> None:
         if missing := clip_zones.zone_ids - {z.id for z in zones}:
             raise SystemExit(f"zones in {settings.zones_file} unknown to the API: {sorted(missing)}")
 
-    tracker = PersonTracker(settings.device)
+    tracker = PersonTracker(settings.device, settings.model_path, settings.imgsz)
     rule = BreachRule(zones)
     sender = Sender(api, settings.alert_log)
     track_base = random.randrange(2**31 // TRACKS_PER_RUN) * TRACKS_PER_RUN
@@ -73,6 +73,7 @@ def run(settings: Settings) -> None:
                     video_session_id=settings.video_session_id,
                     captured_at=frame.captured_at,
                     media_time_s=frame.media_time_s,
+                    model_version=model_version(settings.model_path),
                 )
                 sender.submit(event, encode_snapshot(frame.image, breach))
             if processed % 100 == 0:

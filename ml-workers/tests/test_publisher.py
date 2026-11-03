@@ -28,6 +28,7 @@ def event(media_time_s=None):
         video_session_id="drone1",
         captured_at=datetime.now(UTC),
         media_time_s=media_time_s,
+        model_version="yolo11n-bytetrack",
     )
 
 
@@ -105,3 +106,9 @@ def test_close_gives_up_after_timeout():
     sender.close(timeout_s=0.2)
     assert time.monotonic() - started < 1
     release.set()
+
+
+def test_model_version_names_the_weights():
+    from worker.detector import model_version
+
+    assert model_version("../data/dronecrowd/topdown.pt") == "topdown-bytetrack"
