@@ -637,7 +637,7 @@
           "detection": {
             "type": "string",
             "title": "Detection",
-            "description": "DetectionEvent JSON"
+            "description": "DetectionEvent JSON, schema_version 1.0 or 1.1"
           },
           "snapshot": {
             "anyOf": [
@@ -775,6 +775,10 @@
             "type": "string",
             "title": "Zone Name"
           },
+          "video_session_id": {
+            "type": "string",
+            "title": "Video Session Id"
+          },
           "type": {
             "type": "string",
             "title": "Type"
@@ -784,8 +788,50 @@
             "title": "Confidence"
           },
           "track_id": {
-            "type": "integer",
-            "title": "Track Id"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Track Id",
+            "description": "zone_breach only"
+          },
+          "people_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "People Count",
+            "description": "Latest count, crowding only"
+          },
+          "map_point": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Map Point",
+            "description": "Latest [x, y] on the site map, fractions 0..1"
           },
           "status": {
             "$ref": "#/components/schemas/IncidentStatus"
@@ -865,9 +911,12 @@
           "id",
           "zone_id",
           "zone_name",
+          "video_session_id",
           "type",
           "confidence",
           "track_id",
+          "people_count",
+          "map_point",
           "status",
           "has_snapshot",
           "detection_count",
@@ -909,6 +958,71 @@
           "password"
         ],
         "title": "LoginRequest"
+      },
+      "MapAlignment": {
+        "properties": {
+          "image": {
+            "type": "string",
+            "title": "Image"
+          },
+          "frame_points": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frame Points",
+            "description": "4 landmarks in the frame, fractions 0..1"
+          },
+          "map_points": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Map Points",
+            "description": "The same 4 landmarks on the site map, fractions 0..1"
+          }
+        },
+        "type": "object",
+        "required": [
+          "image",
+          "frame_points",
+          "map_points"
+        ],
+        "title": "MapAlignment"
+      },
+      "SiteMapOut": {
+        "properties": {
+          "image": {
+            "type": "string",
+            "title": "Image",
+            "description": "Static path of the site map image, e.g. /maps/field.svg"
+          }
+        },
+        "type": "object",
+        "required": [
+          "image"
+        ],
+        "title": "SiteMapOut"
       },
       "Supervisor": {
         "properties": {
@@ -1008,6 +1122,16 @@
           "stream_path": {
             "type": "string",
             "title": "Stream Path"
+          },
+          "map": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SiteMapOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -1015,7 +1139,8 @@
           "id",
           "drone_id",
           "drone_name",
-          "stream_path"
+          "stream_path",
+          "map"
         ],
         "title": "VideoSessionOut"
       },
@@ -1038,13 +1163,26 @@
             },
             "type": "array",
             "title": "Polygon"
+          },
+          "capacity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity",
+            "description": "Set means count this zone for crowding instead of breaches"
           }
         },
         "type": "object",
         "required": [
           "id",
           "name",
-          "polygon"
+          "polygon",
+          "capacity"
         ],
         "title": "WatchedZone"
       },
@@ -1068,6 +1206,17 @@
             },
             "type": "array",
             "title": "Zones"
+          },
+          "map": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MapAlignment"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Site map and alignment; null when the session has no map"
           }
         },
         "type": "object",
@@ -1075,7 +1224,8 @@
           "video_session_id",
           "event_id",
           "drone_id",
-          "zones"
+          "zones",
+          "map"
         ],
         "title": "WorkerAssignment"
       },
@@ -1113,6 +1263,17 @@
           "pin_y": {
             "type": "number",
             "title": "Pin Y"
+          },
+          "capacity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity"
           }
         },
         "type": "object",
@@ -1123,7 +1284,8 @@
           "video_session_id",
           "polygon",
           "pin_x",
-          "pin_y"
+          "pin_y",
+          "capacity"
         ],
         "title": "ZoneOut"
       },

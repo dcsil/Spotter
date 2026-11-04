@@ -9,6 +9,16 @@ This file tracks deliberate simplifications and open gaps for Demo 1. See #15.
 - `event.map_image_ref` is empty until the dashboard map asset is added in #11.
 - No application `user` table yet; Supabase Auth owns user accounts and `decided_by` stores the verified Supabase user UUID.
 
+## Crowding and site maps (#35)
+
+- The map landmarks in `config/demo-event.json` are placeholders that map the frame straight onto the map. Real `frame_points` and `map_points` have to be picked from the Demo 2 clips and the site map images (#36) before map placement (M1) can be measured. Until then, `map_point` values are not real positions.
+- `/maps/crowd.svg` is a placeholder name for drone2's crowd-scene map; it must match the file #36 adds to `frontend/public/maps/`. `/maps/field.svg` matches #36.
+- The alignment is fixed for each video session, so it is only accurate while the drone hovers in one spot. A drone that moves needs camera pose or per-frame alignment.
+- Crowding folds by zone with no time limit while it continues. A crowd the supervisor dismissed stays dismissed while the zone remains over capacity, even if the crowd grows. Breaches already behaved this way per track.
+- `people_count` and `map_point` show the latest detection. Their history is only kept in `detection` rows.
+- Map images are static files bundled with the dashboard, not stored per event in S3. Changing a map needs a frontend deploy.
+- Ingest locks the zone row before uploading the snapshot (from #10). If snapshot storage hangs, later detections on that zone queue behind it. We found this while testing #35 against a failing local SeaweedFS.
+
 ## API (#10)
 
 - One authorized supervisor email, set in `.env`; other Supabase users cannot access supervisor endpoints. Broader organization/event roles are not implemented.

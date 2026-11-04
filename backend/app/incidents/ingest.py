@@ -1,10 +1,10 @@
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
 from fastapi.exceptions import RequestValidationError
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, model_validator
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
@@ -16,7 +16,7 @@ from app.storage import SnapshotStore, snapshot_key
 
 router = APIRouter(prefix="/v1/detections", tags=["worker"], dependencies=[Depends(require_worker)])
 MAX_SNAPSHOT_BYTES = 5_000_000
-# Detections of the same track in the same zone this close together are one incident.
+# Detections this close together are one incident: same track and zone for breaches, same zone for crowding.
 FOLD_WINDOW = timedelta(seconds=60)
 Id = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")]
 Timestamp = Annotated[AwareDatetime, Field(gt=datetime(2000, 1, 1, tzinfo=UTC), lt=datetime(2100, 1, 1, tzinfo=UTC))]
@@ -43,6 +43,37 @@ class DetectionEvent(BaseModel):
     bbox: list[float] | None = Field(default=None, min_length=4, max_length=4)
 
 
+Fraction = Annotated[float, Field(ge=0, le=1)]
+
+
+class DetectionEventV1_1(DetectionEvent):
+    """A zone breach or crowding reported by an ML worker. Published as contracts/detection-event.v1.1.schema.json.
+
+    Additive over 1.0: breaches keep their track, crowding carries a people count instead, and either may carry
+    where it is on the video session's site map.
+    """
+
+    schema_version: Literal["1.1"]
+    type: Literal["zone_breach", "crowding"]
+    track_id: int | None = Field(default=None, ge=0, le=2**31 - 1, description="Required for zone_breach only")
+    people_count: int | None = Field(default=None, ge=0, le=100_000, description="Required for crowding only")
+    map_point: tuple[Fraction, Fraction] | None = Field(
+        default=None, description="[x, y] on the site map image, fractions 0..1; absent or null when unaligned"
+    )
+
+    @model_validator(mode="after")
+    def fields_match_type(self) -> Self:
+        if self.type == "zone_breach" and (self.track_id is None or self.people_count is not None):
+            raise ValueError("zone_breach needs track_id and no people_count")
+        if self.type == "crowding" and (self.people_count is None or self.track_id is not None):
+            raise ValueError("crowding needs people_count and no track_id")
+        return self
+
+
+# The worker's schema_version picks the model, so 1.0 workers keep working unchanged.
+AnyDetectionEvent = TypeAdapter(Annotated[DetectionEvent | DetectionEventV1_1, Field(discriminator="schema_version")])
+
+
 class DetectionAccepted(BaseModel):
     incident_id: uuid.UUID
     new_incident: bool
@@ -67,11 +98,11 @@ def report_detection(
     response: Response,
     session: Annotated[Session, Depends(get_session)],
     store: Annotated[SnapshotStore, Depends(snapshot_store)],
-    detection: Annotated[str, Form(description="DetectionEvent JSON")],
+    detection: Annotated[str, Form(description="DetectionEvent JSON, schema_version 1.0 or 1.1")],
     snapshot: Annotated[UploadFile | None, File(description="JPEG of the frame")] = None,
 ) -> DetectionAccepted:
     try:
-        det = DetectionEvent.model_validate_json(detection)
+        det = AnyDetectionEvent.validate_json(detection)
     except ValidationError as e:
         raise RequestValidationError(e.errors(include_url=False, include_input=False, include_context=False)) from None
 
@@ -103,11 +134,17 @@ def report_detection(
         key = snapshot_key(det.event_id, det.video_session_id, uuid.uuid4().hex)
         evidence_ref = store.put_snapshot(key, data)
 
+    people_count = getattr(det, "people_count", None)
+    map_x, map_y = getattr(det, "map_point", None) or (None, None)
+    crowding = det.type == "crowding"
+    # A crowd has no track, so it folds by zone alone.
+    same = [Incident.zone_id == zone.id, Incident.type == det.type]
+    if not crowding:
+        same.append(Incident.track_id == det.track_id)
     incident = session.exec(
         select(Incident)
         .where(
-            Incident.zone_id == zone.id,
-            Incident.track_id == det.track_id,
+            *same,
             Incident.last_captured_at >= det.captured_at - FOLD_WINDOW,
             Incident.first_captured_at <= det.captured_at + FOLD_WINDOW,
         )
@@ -121,22 +158,38 @@ def report_detection(
             type=det.type,
             confidence=det.confidence,
             track_id=det.track_id,
+            people_count=people_count,
+            map_x=map_x,
+            map_y=map_y,
             first_captured_at=det.captured_at,
             last_captured_at=det.captured_at,
             evidence_ref=evidence_ref,
         )
     else:
+        # Count and position show the most recently captured detection, not the last one to arrive.
+        latest = det.captured_at >= incident.last_captured_at
         incident.detection_count += 1
         incident.first_captured_at = min(incident.first_captured_at, det.captured_at)
         incident.last_captured_at = max(incident.last_captured_at, det.captured_at)
         if det.confidence > incident.confidence:
             incident.confidence = det.confidence
-            incident.evidence_ref = evidence_ref or incident.evidence_ref
+            if not crowding:
+                incident.evidence_ref = evidence_ref or incident.evidence_ref
+        if latest:
+            if people_count is not None:
+                incident.people_count = people_count
+            if map_x is not None:
+                incident.map_x, incident.map_y = map_x, map_y
+            # A crowd snapshot should match the count shown next to it.
+            if crowding:
+                incident.evidence_ref = evidence_ref or incident.evidence_ref
     session.add(incident)
     session.flush()
     session.add(
         Detection(
-            **det.model_dump(exclude={"bbox"}),
+            **det.model_dump(exclude={"bbox", "map_point"}),
+            map_x=map_x,
+            map_y=map_y,
             incident_id=incident.id,
             evidence_ref=evidence_ref,
             payload=det.model_dump(mode="json"),

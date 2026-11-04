@@ -7,16 +7,16 @@ from app.models import Incident, IncidentStatus
 
 def add_incident(session, **overrides) -> Incident:
     now = datetime(2026, 10, 20, 12, 0, tzinfo=UTC)
-    incident = Incident(
-        zone_id="zone_restricted_1",
-        zone_revision=1,
-        type="zone_breach",
-        confidence=0.8,
-        track_id=7,
-        first_captured_at=now,
-        last_captured_at=now,
-        **overrides,
-    )
+    values = {
+        "zone_id": "zone_restricted_1",
+        "zone_revision": 1,
+        "type": "zone_breach",
+        "confidence": 0.8,
+        "track_id": 7,
+        "first_captured_at": now,
+        "last_captured_at": now,
+    }
+    incident = Incident(**(values | overrides))
     session.add(incident)
     session.commit()
     session.refresh(incident)
@@ -26,10 +26,37 @@ def add_incident(session, **overrides) -> Incident:
 def test_event_with_sessions_and_zones(api, auth):
     event = api.get("/v1/events/evt_demo1", headers=auth).json()
     assert event["video_sessions"] == [
-        {"id": "drone1", "drone_id": "drn_01", "drone_name": "Drone 1", "stream_path": "drone1"}
+        {
+            "id": "drone1",
+            "drone_id": "drn_01",
+            "drone_name": "Drone 1",
+            "stream_path": "drone1",
+            "map": {"image": "/maps/field.svg"},
+        },
+        {
+            "id": "drone2",
+            "drone_id": "drn_02",
+            "drone_name": "Drone 2",
+            "stream_path": "drone2",
+            "map": {"image": "/maps/crowd.svg"},
+        },
     ]
-    assert event["zones"][0]["id"] == "zone_restricted_1"
+    zones = {z["id"]: z for z in event["zones"]}
+    assert zones["zone_restricted_1"]["capacity"] is None
+    assert zones["zone_crowd_1"]["capacity"] == 6
     assert api.get("/v1/events/nope", headers=auth).status_code == 404
+
+
+def test_session_without_map_returns_null(api, auth, session):
+    from app.models import VideoSession
+
+    vs = session.get(VideoSession, "drone2")
+    vs.map_image = vs.map_frame_points = vs.map_points = None
+    session.commit()
+    event = api.get("/v1/events/evt_demo1", headers=auth).json()
+    assert event["video_sessions"][1]["map"] is None
+    body = api.get("/v1/worker/video-sessions/drone2", headers={"X-Worker-Key": "worker-key"}).json()
+    assert body["map"] is None
 
 
 def test_worker_assignment(api):
@@ -37,7 +64,37 @@ def test_worker_assignment(api):
     assert body["event_id"] == "evt_demo1"
     assert body["drone_id"] == "drn_01"
     assert [z["id"] for z in body["zones"]] == ["zone_restricted_1"]
+    assert body["zones"][0]["capacity"] is None
     assert api.get("/v1/worker/video-sessions/nope", headers={"X-Worker-Key": "worker-key"}).status_code == 404
+
+
+def test_worker_assignment_has_capacity_and_alignment(api):
+    """The shape ml-workers reads: zones[].capacity and map.frame_points / map.map_points."""
+    body = api.get("/v1/worker/video-sessions/drone2", headers={"X-Worker-Key": "worker-key"}).json()
+    assert [(z["id"], z["capacity"]) for z in body["zones"]] == [("zone_crowd_1", 6)]
+    assert body["map"]["image"] == "/maps/crowd.svg"
+    assert len(body["map"]["frame_points"]) == 4 and len(body["map"]["map_points"]) == 4
+
+
+def test_crowding_incident_has_count_point_and_session(api, auth, session):
+    crowd = add_incident(
+        session, zone_id="zone_crowd_1", type="crowding", track_id=None, people_count=9, map_x=0.25, map_y=0.75
+    )
+    [listed] = api.get("/v1/incidents", headers=auth).json()
+    detail = api.get(f"/v1/incidents/{crowd.id}", headers=auth).json()
+    for body in (listed, detail):
+        assert body["type"] == "crowding"
+        assert body["people_count"] == 9
+        assert body["map_point"] == [0.25, 0.75]
+        assert body["track_id"] is None
+        assert body["video_session_id"] == "drone2"
+
+
+def test_breach_incident_without_map_point(api, auth, session):
+    incident = add_incident(session)
+    body = api.get(f"/v1/incidents/{incident.id}", headers=auth).json()
+    assert (body["type"], body["people_count"], body["map_point"]) == ("zone_breach", None, None)
+    assert body["video_session_id"] == "drone1"
 
 
 def test_list_and_filter_incidents(api, auth, session):
