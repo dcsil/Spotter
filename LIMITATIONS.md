@@ -6,7 +6,7 @@ This file tracks deliberate simplifications and open gaps for Demo 1. See #15.
 
 - Zones are drawn as frame fractions (0..1), not ground coordinates. Demo 1 has no camera pose, so the spec's PostGIS ground polygons are deferred to a later phase.
 - `config/demo-event.json` contains a placeholder restricted-zone polygon for the Okutama-Action clip. Real polygons come from the footage labelling in #6.
-- `event.map_image_ref` is empty until the dashboard map asset is added in #11.
+- `event.map_image_ref` is unused by the dashboard; maps are per video session (sample SVGs in `frontend/public/maps/`).
 - No application `user` table yet; Supabase Auth owns user accounts and `decided_by` stores the verified Supabase user UUID.
 
 ## API (#10)
@@ -18,7 +18,10 @@ This file tracks deliberate simplifications and open gaps for Demo 1. See #15.
 
 ## Dashboard (#11)
 
-- The event map is a placeholder with a zone pin. It stays that way until `map_image_ref` points at a stored map and the API can serve it.
+- The site map is the reference hover frame a supervisor uploaded per video session (`eval/tools/define_site_map.py`), with the monitored-area border drawn by hand, or a sample SVG in `frontend/public/maps/` when none was uploaded. It is a fixed picture: it does not show where the drone is, and `map_point` dots only stay right while the camera is near the pose used for the 4-point alignment.
+- The border and the GPS/altitude read from the DJI SRT are stored as given. The SRT does not change the border, and the border is in image fractions, not ground coordinates. The SRT from our drones has no gimbal angles, so a ground outline can't be computed from it.
+- `--identity-alignment` assumes the live stream starts from the same view as the reference frame. If it doesn't, alert dots land in the wrong place until the alignment is redone.
+- The worker can send `map_point`, but the API doesn't store it on incidents yet, so real alerts show no dots.
 - The dashboard signs in via `POST /v1/auth/login` (Supabase-backed proxy); the UI stores the token in session storage and does not refresh it automatically.
 - The alert feed polls every 1.5 s instead of pushing updates.
 

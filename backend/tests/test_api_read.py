@@ -26,7 +26,7 @@ def add_incident(session, **overrides) -> Incident:
 def test_event_with_sessions_and_zones(api, auth):
     event = api.get("/v1/events/evt_demo1", headers=auth).json()
     assert event["video_sessions"] == [
-        {"id": "drone1", "drone_id": "drn_01", "drone_name": "Drone 1", "stream_path": "drone1"}
+        {"id": "drone1", "drone_id": "drn_01", "drone_name": "Drone 1", "stream_path": "drone1", "map": None}
     ]
     assert event["zones"][0]["id"] == "zone_restricted_1"
     assert api.get("/v1/events/nope", headers=auth).status_code == 404

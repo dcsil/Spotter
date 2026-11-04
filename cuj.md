@@ -78,7 +78,7 @@ The steps below are a **proposed test outline** aligned with the current UI, **n
 |--------|--------|------------------|----------------|-------------------|----------|
 | 1 | Open dashboard (`http://localhost:5173`). On **Supervisor sign in**, enter email/password → **Sign in** (`LoginPage.tsx`; token in `sessionStorage`). | Not observed | Not measured | Not assessed | Screenshot pending |
 | 2 | Land on **Spotter** header with event tagline (**Spotter Demo 1** when `GET /v1/events/evt_demo1` succeeds). Wait until **New alerts (N)** shows N ≥ 1 from worker (poll every 1.5 s). Select an alert in the list if not auto-selected (`Dashboard.tsx` selects newest). | Not observed | Not measured | Not assessed | Screenshot pending |
-| 3 | In **Alert detail**, read type, **zone name**, **confidence %**, **time**; view **snapshot** JPEG (or loading/error state). Optionally view **Event map** panel: placeholder label “Event map (coming soon)” with **zone pin** at `pin_x`/`pin_y` (`EventMapPlaceholder.tsx`; no `map_image_ref` yet). Opening detail marks incident seen (`useMarkSeen`). | Not observed | Not measured | Not assessed | Screenshot pending |
+| 3 | In **Alert detail**, read type, **zone name**, **confidence %**, **time**; view **snapshot** JPEG (or loading/error state). Optionally view **Event map** panel: sample site-map SVG with a dot at `map_point`, or the **zone pin** at `pin_x`/`pin_y` when there is none (`EventMapPanel.tsx`). Opening detail marks incident seen (`useMarkSeen`). | Not observed | Not measured | Not assessed | Screenshot pending |
 | 4 | In **Decision**, optionally enter **Dismiss reason**; click **Dispatch** or **Dismiss** (`DecisionControls.tsx`). Confirm alert disappears from **New alerts** and feed count drops. Note **409** path: “Already decided by someone else.” | Not observed | Not measured | Not assessed | Screenshot pending |
 | Additional steps / errors / recovery | TBD — e.g. token expiry (re-sign-in), “Alert feed unavailable”, snapshot failure, empty feed while worker catches up | Not observed | Not measured | Not assessed | Evidence pending |
 | **Total** | Apply defined task boundaries; exclude setup and time before first alert in queue | Not measured | Not measured | Not assessed | Session log pending |
@@ -87,7 +87,7 @@ The steps below are a **proposed test outline** aligned with the current UI, **n
 
 **Known product constraints to watch during the audit (not pass/fail by themselves):**
 
-- Map is a **placeholder** until `event.map_image_ref` is set (`LIMITATIONS.md`).  
+- Map is a **static sample SVG**; dots need `map_point` from the API (`LIMITATIONS.md`).  
 - Only **`SUPERVISOR_EMAIL`** may use supervisor APIs.  
 - COCO `yolo11n` may **miss people** in nadir/downward footage; Demo 1 clips must be filmed at an angle.  
 - Alerts may lag up to ~**1.5 s** plus detection latency; worker may **skip frames** if inference is slow.

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000">
+  <rect width="1000" height="1000" fill="#eceff1"/>
+  <rect x="40" y="40" width="920" height="920" fill="#cfd8dc" stroke="#90a4ae" stroke-width="4"/>
+  <rect x="200" y="80" width="600" height="140" fill="#78909c"/>
+  <text x="500" y="165" text-anchor="middle" font-family="sans-serif" font-size="32" fill="#eceff1">Stage</text>
+  <path d="M80 400 H920 M80 560 H920 M400 220 V900 M600 220 V900" fill="none" stroke="#eceff1" stroke-width="18"/>
+  <rect x="360" y="420" width="280" height="200" fill="#b0bec5" stroke="#78909c" stroke-width="3"/>
+  <text x="500" y="530" text-anchor="middle" font-family="sans-serif" font-size="24" fill="#455a64">Plaza</text>
+  <text x="500" y="60" text-anchor="middle" font-family="sans-serif" font-size="28" fill="#546e7a">Crowd scene</text>
+</svg>

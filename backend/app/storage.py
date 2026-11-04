@@ -24,6 +24,14 @@ def snapshot_key(event_id: str, video_session_id: str, detection_id: str) -> str
     return f"snapshots/{event_id}/{video_session_id}/{detection_id}.jpg"
 
 
+def site_map_key(event_id: str, video_session_id: str) -> str:
+    """Object key for a video session's site map image."""
+    for part in (event_id, video_session_id):
+        if not _KEY_PART.fullmatch(part):
+            raise ValueError(f"unsafe object key part: {part!r}")
+    return f"site-maps/{event_id}/{video_session_id}.jpg"
+
+
 class SnapshotStore:
     def __init__(self, client: Any, bucket: str) -> None:
         self._client = client

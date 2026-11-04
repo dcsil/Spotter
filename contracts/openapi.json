@@ -119,6 +119,134 @@
         }
       }
     },
+    "/v1/events/{event_id}/video-sessions/{video_session_id}/site-map": {
+      "put": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Put Site Map",
+        "description": "Replaces the session's site map: the reference frame photo and the monitored-area border drawn on it.",
+        "operationId": "put_site_map_v1_events__event_id__video_sessions__video_session_id__site_map_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Event Id"
+            }
+          },
+          {
+            "name": "video_session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Video Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_put_site_map_v1_events__event_id__video_sessions__video_session_id__site_map_put"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteMapOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Video session not found"
+          },
+          "413": {
+            "description": "Content Too Large"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/events/{event_id}/video-sessions/{video_session_id}/map-image": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Get Map Image",
+        "operationId": "get_map_image_v1_events__event_id__video_sessions__video_session_id__map_image_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Event Id"
+            }
+          },
+          {
+            "name": "video_session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Video Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/jpeg": {}
+            }
+          },
+          "404": {
+            "description": "No site map"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/worker/video-sessions/{video_session_id}": {
       "get": {
         "tags": [
@@ -632,6 +760,51 @@
   },
   "components": {
     "schemas": {
+      "Body_put_site_map_v1_events__event_id__video_sessions__video_session_id__site_map_put": {
+        "properties": {
+          "image": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Image",
+            "description": "JPEG of the reference frame"
+          },
+          "boundary": {
+            "type": "string",
+            "title": "Boundary",
+            "description": "JSON [[x, y], ...] in fractions of the image, at least 3 points"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta",
+            "description": "SiteMapMeta JSON"
+          },
+          "alignment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alignment",
+            "description": "MapAlignmentIn JSON"
+          }
+        },
+        "type": "object",
+        "required": [
+          "image",
+          "boundary"
+        ],
+        "title": "Body_put_site_map_v1_events__event_id__video_sessions__video_session_id__site_map_put"
+      },
       "Body_report_detection_v1_detections_post": {
         "properties": {
           "detection": {
@@ -910,6 +1083,68 @@
         ],
         "title": "LoginRequest"
       },
+      "MapAlignmentIn": {
+        "properties": {
+          "frame_points": {
+            "items": {
+              "items": {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "maxItems": 4,
+            "minItems": 4,
+            "title": "Frame Points"
+          },
+          "map_points": {
+            "items": {
+              "items": {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "maxItems": 4,
+            "minItems": 4,
+            "title": "Map Points"
+          }
+        },
+        "type": "object",
+        "required": [
+          "frame_points",
+          "map_points"
+        ],
+        "title": "MapAlignmentIn",
+        "description": "4 landmarks seen in both the video frame and the site map image (all fractions 0..1)."
+      },
+      "SiteMapOut": {
+        "properties": {
+          "boundary": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Boundary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "boundary"
+        ],
+        "title": "SiteMapOut"
+      },
       "Supervisor": {
         "properties": {
           "id": {
@@ -1008,6 +1243,16 @@
           "stream_path": {
             "type": "string",
             "title": "Stream Path"
+          },
+          "map": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SiteMapOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -1068,6 +1313,16 @@
             },
             "type": "array",
             "title": "Zones"
+          },
+          "map": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MapAlignmentIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

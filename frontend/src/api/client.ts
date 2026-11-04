@@ -103,6 +103,19 @@ export function dismissIncident(
   });
 }
 
+export async function getMapImageBlob(
+  token: string,
+  eventId: string,
+  videoSessionId: string,
+) {
+  return (
+    await request(
+      `/v1/events/${eventId}/video-sessions/${videoSessionId}/map-image`,
+      { token },
+    )
+  ).blob();
+}
+
 export async function getSnapshotBlob(token: string, id: string) {
   return (await request(`/v1/incidents/${id}/snapshot`, { token })).blob();
 }

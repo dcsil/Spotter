@@ -6,7 +6,11 @@ export interface Incident {
   zone_name: string;
   type: string;
   confidence: number;
-  track_id: number;
+  track_id?: number | null;
+  /** C18: crowding alerts carry a head count. */
+  people_count?: number | null;
+  /** C18: [x, y] as fractions (0..1) of the site map image. */
+  map_point?: [number, number] | null;
   status: IncidentStatus;
   has_snapshot: boolean;
   detection_count: number;
@@ -27,6 +31,7 @@ export interface Zone {
   polygon: number[][];
   pin_x: number;
   pin_y: number;
+  capacity?: number | null;
 }
 
 export interface VideoSession {
@@ -34,6 +39,8 @@ export interface VideoSession {
   drone_id: string;
   drone_name: string;
   stream_path: string;
+  /** The API sends the border (fractions of the map image); the image itself is fetched with the token. */
+  map?: { image?: string; boundary?: [number, number][] } | null;
 }
 
 export interface EventDetails {
