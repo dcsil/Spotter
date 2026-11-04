@@ -10,7 +10,8 @@ Held-out DroneCrowd scenes (`eval/dronecrowd-split.csv`, 15 clips, 450 labelled 
 | yolo11n fine-tuned on DroneCrowd crops (13 epochs, 1 h) | 0.25 (default) | 63 / 450 (14%) |
 | Same model | 0.15 (picked on the training-scene check clips: 16% there vs 1% at 0.25) | 35 / 450 (8%) |
 | Fine-tuned overnight on the laptop (about 32 passes in total) | 0.25 | 191 / 450 (42%) |
-| **Full training on a cloud GPU (64 passes, 84,514 crops, 4 datasets)** | 0.25 | **250 / 450 (56%)** |
+| Full training on a cloud GPU (yolo11n, 64 passes, 84,514 crops, 4 datasets) | 0.25 | 250 / 450 (56%) |
+| **yolo11s on the same 84,514 crops (43 passes)** | 0.25 (picked on the check clips: 78% there) | **353 / 450 (78%)** |
 
 The fine-tuned model finds people from above where the Demo 1 model found none, but its count is not stable enough: at 0.25 it finds about half to two-thirds of the people, and at 0.15 it finds about 1.5 times as many. M2 misses its target.
 
@@ -35,13 +36,15 @@ One RTX PRO 5000 (48 GB) on RunPod, $2.50 in total. Starts from the public `yolo
 
 Held-out result by place (frames within ±20%):
 
-| Place | People per frame | Overnight laptop model | Full training |
-|---|---|---|---|
-| Street crossing (00089–00092) | ~130–145 | 93 / 120 | **119 / 120** |
-| Market street (00097–00102) | ~105–417 | 60 / 150 | **115 / 150** |
-| Overpass (00045–00047) | ~35–45 | 38 / 90 | 14 / 90 |
-| Plaza (00006–00008) | ~290–390 | 0 / 90 | 2 / 90 |
+| Place | People per frame | Overnight laptop model | yolo11n full | yolo11s |
+|---|---|---|---|---|
+| Street crossing (00089–00092) | ~130–145 | 93 / 120 | 119 / 120 | **119 / 120** |
+| Market street (00097–00102) | ~105–417 | 60 / 150 | **115 / 150** | 102 / 150 |
+| Overpass (00045–00047) | ~35–45 | 38 / 90 | 14 / 90 | **59 / 90** |
+| Plaza (00006–00008) | ~290–390 | 0 / 90 | 2 / 90 | **73 / 90** |
 
-Counts in crowds of about 100 to 400 people are now mostly within ±20%. The plaza is still undercounted by about a third, and the sparse overpass got worse: it misses about half of the 35–45 people there.
+yolo11n counts crowds of about 100 to 400 people well but undercounts the plaza by about a third and misses half the people on the sparse overpass. yolo11s fixes both; its weakest clip is one market scene (00099, about 231 people) where it still undercounts.
+
+yolo11s run: one A40 on RunPod, 5 hours, 43 passes (best at pass 25, check-clip mAP50 0.488 vs 0.449 for yolo11n). Worker speed on the laptop (Apple M5, tracking, 1920 px, 417-person frame): yolo11n 15.9 frames/s, yolo11s 7.6 frames/s. Total cloud cost for both runs: $6.38.
 
 Build: `eval/tools/build_dronecrowd.py` then `eval/tools/build_extra.py` (both run on the pod from the original downloads).
