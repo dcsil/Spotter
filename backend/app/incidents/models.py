@@ -15,11 +15,32 @@ class IncidentStatus(StrEnum):
     DISMISSED = "dismissed"
 
 
+def _shape_checks() -> tuple[sa.CheckConstraint, ...]:
+    """Rules shared by incident and detection: what each type must carry, and map points as fractions."""
+    return (
+        sa.CheckConstraint("type != 'zone_breach' OR track_id IS NOT NULL", name="breach_has_track"),
+        # A crowd is counted, not tracked.
+        sa.CheckConstraint(
+            "type != 'crowding' OR (people_count IS NOT NULL AND track_id IS NULL)", name="crowding_has_count"
+        ),
+        sa.CheckConstraint("people_count IS NULL OR people_count >= 0", name="people_count_non_negative"),
+        sa.CheckConstraint(
+            "(map_x IS NULL AND map_y IS NULL)"
+            " OR (map_x >= 0 AND map_x <= 1 AND map_y IS NOT NULL AND map_y >= 0 AND map_y <= 1)",
+            name="map_point_fraction",
+        ),
+    )
+
+
 class Incident(SQLModel, table=True):
-    """What the supervisor sees and decides on. Detections of the same track in the same zone fold into one incident."""
+    """What the supervisor sees and decides on.
+
+    Breach detections of the same track in the same zone fold into one incident; crowding detections fold by zone.
+    """
 
     __tablename__ = "incident"
     __table_args__ = (
+        *_shape_checks(),
         sa.CheckConstraint("confidence >= 0 AND confidence <= 1", name="confidence_range"),
         sa.CheckConstraint("detection_count >= 1", name="detection_count_positive"),
         sa.CheckConstraint("last_captured_at >= first_captured_at", name="captured_window"),
@@ -42,7 +63,12 @@ class Incident(SQLModel, table=True):
     zone_revision: int
     type: str = Field(max_length=64)
     confidence: float
-    track_id: int
+    # Breaches only; crowding has no single track.
+    track_id: int | None = None
+    # Latest people count (crowding) and position on the video session's site map (fractions), by capture time.
+    people_count: int | None = None
+    map_x: float | None = None
+    map_y: float | None = None
     first_captured_at: datetime = Field(sa_type=UTCDateTime, nullable=False)
     last_captured_at: datetime = Field(sa_type=UTCDateTime, nullable=False)
     created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime, nullable=False)
@@ -61,7 +87,10 @@ class Detection(SQLModel, table=True):
     """Raw detection as emitted by an ML worker. detection_id is the idempotency key (spec section 9)."""
 
     __tablename__ = "detection"
-    __table_args__ = (sa.CheckConstraint("confidence >= 0 AND confidence <= 1", name="confidence_range"),)
+    __table_args__ = (
+        *_shape_checks(),
+        sa.CheckConstraint("confidence >= 0 AND confidence <= 1", name="confidence_range"),
+    )
 
     detection_id: str = Field(primary_key=True, max_length=128)
     incident_id: uuid.UUID = Field(foreign_key="incident.id", index=True)
@@ -72,7 +101,10 @@ class Detection(SQLModel, table=True):
     zone_id: str = Field(foreign_key="eventzone.id", max_length=64)
     type: str = Field(max_length=64)
     confidence: float
-    track_id: int
+    track_id: int | None = None
+    people_count: int | None = None
+    map_x: float | None = None
+    map_y: float | None = None
     model_version: str = Field(max_length=64)
     captured_at: datetime = Field(sa_type=UTCDateTime, nullable=False, index=True)
     inferred_at: datetime = Field(sa_type=UTCDateTime, nullable=False)

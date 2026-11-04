@@ -4,7 +4,9 @@ export interface Incident {
   id: string;
   zone_id: string;
   zone_name: string;
-  type: string;
+  /** Session whose site map `map_point` is on (the API always sends it; the demo fixtures don't). */
+  video_session_id?: string;
+  type: "zone_breach" | "crowding" | (string & {});
   confidence: number;
   track_id?: number | null;
   /** C18: crowding alerts carry a head count. */
@@ -39,7 +41,10 @@ export interface VideoSession {
   drone_id: string;
   drone_name: string;
   stream_path: string;
-  /** The API sends the border (fractions of the map image); the image itself is fetched with the token. */
+  /**
+   * Uploaded site map: the API sends the border (fractions of the map image) and the image is fetched with the token.
+   * Before an upload: `image` is a static fallback under frontend/public, e.g. "/maps/field.svg".
+   */
   map?: { image?: string; boundary?: [number, number][] } | null;
 }
 

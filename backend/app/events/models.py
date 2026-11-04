@@ -39,6 +39,7 @@ class EventZone(SQLModel, table=True):
         sa.CheckConstraint("pin_x >= 0 AND pin_x <= 1", name="pin_x_fraction"),
         sa.CheckConstraint("pin_y >= 0 AND pin_y <= 1", name="pin_y_fraction"),
         sa.CheckConstraint("revision >= 1", name="revision_positive"),
+        sa.CheckConstraint("capacity IS NULL OR capacity >= 0", name="capacity_non_negative"),
     )
 
     id: str = Field(primary_key=True, max_length=64)
@@ -50,6 +51,8 @@ class EventZone(SQLModel, table=True):
     polygon: list[list[float]] = Field(sa_type=JSONType)
     pin_x: float
     pin_y: float
+    # People allowed in the zone. Set means the worker counts the zone for crowding instead of breaches.
+    capacity: int | None = None
     # Bumped whenever geometry or type changes so incidents can be traced to the zone version that fired.
     revision: int = Field(default=1)
     created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime, nullable=False)

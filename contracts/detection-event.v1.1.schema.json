@@ -1,0 +1,167 @@
+{
+  "additionalProperties": false,
+  "description": "A zone breach or crowding reported by an ML worker. Published as contracts/detection-event.v1.1.schema.json.\n\nAdditive over 1.0: breaches keep their track, crowding carries a people count instead, and either may carry\nwhere it is on the video session's site map.",
+  "properties": {
+    "schema_version": {
+      "const": "1.1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "detection_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+      "title": "Detection Id",
+      "type": "string"
+    },
+    "event_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+      "title": "Event Id",
+      "type": "string"
+    },
+    "drone_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+      "title": "Drone Id",
+      "type": "string"
+    },
+    "video_session_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+      "title": "Video Session Id",
+      "type": "string"
+    },
+    "zone_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+      "title": "Zone Id",
+      "type": "string"
+    },
+    "track_id": {
+      "anyOf": [
+        {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Required for zone_breach only",
+      "title": "Track Id"
+    },
+    "type": {
+      "enum": [
+        "zone_breach",
+        "crowding"
+      ],
+      "title": "Type",
+      "type": "string"
+    },
+    "confidence": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "captured_at": {
+      "format": "date-time",
+      "title": "Captured At",
+      "type": "string"
+    },
+    "inferred_at": {
+      "format": "date-time",
+      "title": "Inferred At",
+      "type": "string"
+    },
+    "media_time_s": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Media Time S"
+    },
+    "model_version": {
+      "pattern": "^[\\x20-\\x7e]{1,64}$",
+      "title": "Model Version",
+      "type": "string"
+    },
+    "bbox": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Bbox"
+    },
+    "people_count": {
+      "anyOf": [
+        {
+          "maximum": 100000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Required for crowding only",
+      "title": "People Count"
+    },
+    "map_point": {
+      "anyOf": [
+        {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            }
+          ],
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "[x, y] on the site map image, fractions 0..1; absent or null when unaligned",
+      "title": "Map Point"
+    }
+  },
+  "required": [
+    "schema_version",
+    "detection_id",
+    "event_id",
+    "drone_id",
+    "video_session_id",
+    "zone_id",
+    "type",
+    "confidence",
+    "captured_at",
+    "inferred_at",
+    "model_version"
+  ],
+  "title": "DetectionEventV1_1",
+  "type": "object"
+}

@@ -37,7 +37,15 @@ class SiteMapMeta(BaseModel):
 
 
 class SiteMapOut(BaseModel):
+    """Uploaded site map: fetch the image from GET .../map-image with the bearer token."""
+
     boundary: list[list[float]]
+
+
+class StaticSiteMapOut(BaseModel):
+    """Fallback before a site map is uploaded: a static image bundled with the dashboard."""
+
+    image: str = Field(description="Static path of the site map image, e.g. /maps/field.svg")
 
 
 class ZoneOut(BaseModel):
@@ -48,6 +56,7 @@ class ZoneOut(BaseModel):
     polygon: list[list[float]]
     pin_x: float
     pin_y: float
+    capacity: int | None
 
 
 class VideoSessionOut(BaseModel):
@@ -55,7 +64,7 @@ class VideoSessionOut(BaseModel):
     drone_id: str
     drone_name: str
     stream_path: str
-    map: SiteMapOut | None = None
+    map: SiteMapOut | StaticSiteMapOut | None = None
 
 
 class EventOut(BaseModel):
@@ -66,10 +75,13 @@ class EventOut(BaseModel):
     zones: list[ZoneOut]
 
 
-def _site_map(vs: VideoSession) -> SiteMapOut | None:
-    if vs.map_image_ref is None or vs.site_boundary is None:
-        return None
-    return SiteMapOut(boundary=vs.site_boundary)
+def _site_map(vs: VideoSession) -> SiteMapOut | StaticSiteMapOut | None:
+    # An uploaded map always wins; the static image only fills in until one is uploaded.
+    if vs.map_image_ref is not None and vs.site_boundary is not None:
+        return SiteMapOut(boundary=vs.site_boundary)
+    if vs.map_image is not None:
+        return StaticSiteMapOut(image=vs.map_image)
+    return None
 
 
 @router.get("/{event_id}", response_model=EventOut)

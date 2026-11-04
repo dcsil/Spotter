@@ -16,6 +16,24 @@ def test_seed_loads_demo_event_and_zones(session, demo_config):
     assert all(z.revision == 1 and z.event_id == demo_config.event.id for z in zones)
 
 
+def test_seed_has_site_map_and_alignment_for_each_drone(session, demo_config):
+    seed(session, demo_config)
+    sessions = session.exec(select(VideoSession)).all()
+    assert len({vs.drone_id for vs in sessions}) == 2
+    for vs in sessions:
+        assert vs.map_image.startswith("/maps/")
+        assert len(vs.map_alignment["frame_points"]) == 4 and len(vs.map_alignment["map_points"]) == 4
+    assert any(z.capacity for z in session.exec(select(EventZone)))
+
+
+def test_changed_capacity_is_updated(session, demo_config):
+    seed(session, demo_config)
+    crowd = next(z for z in demo_config.zones if z.capacity is not None)
+    zones = [z.model_copy(update={"capacity": 10}) if z.id == crowd.id else z for z in demo_config.zones]
+    assert seed(session, demo_config.model_copy(update={"zones": zones}))["zone updated"] == 1
+    assert session.get(EventZone, crowd.id).capacity == 10
+
+
 def test_seed_is_idempotent(session, demo_config):
     seed(session, demo_config)
     stats = seed(session, demo_config)

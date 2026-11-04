@@ -54,7 +54,22 @@ def seed(session: Session, config: SeedConfig) -> Counter[str]:
     # Flush parents before children so foreign keys resolve inside the transaction.
     session.flush()
     for v in config.video_sessions:
-        values = {"event_id": ev.id, "drone_id": v.drone_id, "stream_path": v.stream_path}
+        m = v.map
+        values = {
+            "event_id": ev.id,
+            "drone_id": v.drone_id,
+            "stream_path": v.stream_path,
+            "map_image": m and m.image,
+        }
+        # The config's landmarks fit its static image. An uploaded site map brings its own alignment (or none),
+        # and the seed runs on every API start, so it must never overwrite an upload.
+        existing = session.get(VideoSession, v.id)
+        if existing is None or existing.map_image_ref is None:
+            values["map_alignment"] = (
+                {"frame_points": [[x, y] for x, y in m.frame_points], "map_points": [[x, y] for x, y in m.map_points]}
+                if m and m.frame_points
+                else None
+            )
         stats[f"video session {_upsert(session, VideoSession, v.id, values)}"] += 1
     session.flush()
     for z in config.zones:
@@ -66,6 +81,7 @@ def seed(session: Session, config: SeedConfig) -> Counter[str]:
             "polygon": [[x, y] for x, y in z.polygon],
             "pin_x": z.pin.x,
             "pin_y": z.pin.y,
+            "capacity": z.capacity,
         }
         stats[f"zone {_upsert(session, EventZone, z.id, values, bump_revision=True)}"] += 1
 

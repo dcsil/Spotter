@@ -9,6 +9,16 @@ This file tracks deliberate simplifications and open gaps for Demo 1. See #15.
 - `event.map_image_ref` is unused by the dashboard; maps are per video session (sample SVGs in `frontend/public/maps/`).
 - No application `user` table yet; Supabase Auth owns user accounts and `decided_by` stores the verified Supabase user UUID.
 
+## Crowding and site maps (#35)
+
+- The map landmarks in `config/demo-event.json` are placeholders for the static fallback maps: they copy frame positions straight onto the map, so their `map_point` values are not real positions. Real landmarks come with an uploaded site map (`PUT .../site-map` with `alignment`, picked with the `eval/tools` site map tools). Map placement (M1) needs an uploaded map with its alignment.
+- Uploading a site map without an alignment shows the photo and border but no alert dots until an alignment is uploaded. The previous alignment is dropped because its landmarks belong to the old image.
+- The alignment is fixed for each video session, so it is only accurate while the drone hovers in one spot. A drone that moves needs camera pose or per-frame alignment.
+- Crowding folds by zone with no time limit while it continues. A crowd the supervisor dismissed stays dismissed while the zone remains over capacity, even if the crowd grows. Breaches already behaved this way per track.
+- `people_count` and `map_point` show the latest detection. Their history is only kept in `detection` rows.
+- The static fallback maps are bundled with the dashboard, so changing one needs a frontend deploy. Uploaded site maps (S3) don't.
+- Ingest locks the zone row before uploading the snapshot (from #10). If snapshot storage hangs, later detections on that zone queue behind it. We found this while testing #35 against a failing local SeaweedFS.
+
 ## API (#10)
 
 - One authorized supervisor email, set in `.env`; other Supabase users cannot access supervisor endpoints. Broader organization/event roles are not implemented.

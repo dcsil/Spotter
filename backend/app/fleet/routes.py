@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
 from app.auth.routes import require_worker
@@ -16,6 +16,7 @@ class WatchedZone(BaseModel):
     id: str
     name: str
     polygon: list[list[float]]
+    capacity: int | None = Field(description="Set means count this zone for crowding instead of breaches")
 
 
 class WorkerAssignment(BaseModel):
@@ -23,7 +24,7 @@ class WorkerAssignment(BaseModel):
     event_id: str
     drone_id: str
     zones: list[WatchedZone]
-    # Lets the worker place alerts on the site map; null until an alignment is uploaded.
+    # Lets the worker place alerts on the site map; null until an alignment is uploaded (or seeded for the static map).
     map: MapAlignmentIn | None = None
 
 

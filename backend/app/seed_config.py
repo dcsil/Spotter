@@ -1,5 +1,6 @@
 """Schema for config/*.json seed files. Validates everything before the database is touched."""
 
+from itertools import combinations
 from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
@@ -27,10 +28,36 @@ class DroneConfig(_Strict):
     model: str | None = Field(default=None, max_length=200)
 
 
+def _area(pts: list[Point]) -> float:
+    """Shoelace formula; zero for collinear or repeated points."""
+    return abs(sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1], strict=True))) / 2
+
+
+Landmarks = Annotated[list[Point], Field(min_length=4, max_length=4)]
+
+
+class SiteMapConfig(_Strict):
+    # Served by the dashboard as a static file (frontend/public/maps/); a strict path keeps it a same-origin image.
+    image: str = Field(max_length=512, pattern=r"^/maps/[A-Za-z0-9][A-Za-z0-9._-]*\.(svg|png|jpg|jpeg|webp)$")
+    frame_points: Landmarks | None = Field(default=None, description="4 landmarks in the video frame, fractions")
+    map_points: Landmarks | None = Field(default=None, description="The same 4 landmarks on the map, fractions")
+
+    @model_validator(mode="after")
+    def alignment_is_solvable(self) -> Self:
+        if (self.frame_points is None) != (self.map_points is None):
+            raise ValueError("map: give both frame_points and map_points, or neither")
+        for name, pts in (("frame_points", self.frame_points), ("map_points", self.map_points)):
+            # The projection needs 4 points with no 3 on one line.
+            if pts is not None and any(_area([a, b, c]) < 1e-4 for a, b, c in combinations(pts, 3)):
+                raise ValueError(f"map.{name}: 3 of the 4 points are (nearly) on one line")
+        return self
+
+
 class VideoSessionConfig(_Strict):
     id: Id
     drone_id: Id
     stream_path: str = Field(min_length=1, max_length=200, pattern=r"^[A-Za-z0-9_/-]+$")
+    map: SiteMapConfig | None = None
 
 
 class PinConfig(_Strict):
@@ -45,13 +72,11 @@ class ZoneConfig(_Strict):
     type: ZoneType
     polygon: list[Point] = Field(min_length=3, description="[x, y] frame fractions, top-left is [0, 0]")
     pin: PinConfig
+    capacity: int | None = Field(default=None, ge=0, le=100_000, description="Set to count the zone for crowding")
 
     @model_validator(mode="after")
     def polygon_has_area(self) -> Self:
-        pts = self.polygon
-        # Shoelace formula; rejects collinear or repeated points.
-        area = sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1], strict=True)) / 2
-        if abs(area) < 1e-6:
+        if _area(self.polygon) < 1e-6:
             raise ValueError(f"zone {self.id!r}: polygon has no area")
         return self
 

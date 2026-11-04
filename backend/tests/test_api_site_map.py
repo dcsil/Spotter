@@ -9,6 +9,21 @@ ALIGNMENT = {"frame_points": SQUARE, "map_points": SQUARE}
 WORKER = {"X-Worker-Key": "worker-key"}
 
 
+@pytest.fixture(autouse=True)
+def no_seeded_map(api, session):
+    """These tests cover a session with nothing but uploads; the seed's static fallback for drone1 is tested below."""
+    from app.models import VideoSession
+
+    vs = session.get(VideoSession, "drone1")
+    vs.map_image = vs.map_alignment = None
+    session.commit()
+
+
+def drone1(api, auth):
+    sessions = api.get("/v1/events/evt_demo1", headers=auth).json()["video_sessions"]
+    return next(vs for vs in sessions if vs["id"] == "drone1")
+
+
 def put(api, auth, *, image=JPEG, boundary=SQUARE, url=URL, **extra):
     data = {"boundary": json.dumps(boundary)} | {k: json.dumps(v) for k, v in extra.items()}
     return api.put(f"{url}/site-map", headers=auth, data=data, files={"image": ("frame.jpg", image, "image/jpeg")})
@@ -23,8 +38,7 @@ def test_upload_then_read_back(api, auth):
     assert image.status_code == 200 and image.content == JPEG
     assert image.headers["content-type"] == "image/jpeg"
 
-    [vs] = api.get("/v1/events/evt_demo1", headers=auth).json()["video_sessions"]
-    assert vs["map"] == {"boundary": SQUARE}
+    assert drone1(api, auth)["map"] == {"boundary": SQUARE}
     assert api.store.get_snapshot("site-maps/evt_demo1/drone1.jpg")[0] == JPEG
 
 
@@ -32,7 +46,7 @@ def test_upload_replaces_previous_map(api, auth):
     put(api, auth, alignment=ALIGNMENT)
     put(api, auth, image=JPEG + b"2", boundary=SQUARE[:3])
     assert api.get(f"{URL}/map-image", headers=auth).content == JPEG + b"2"
-    assert api.get("/v1/events/evt_demo1", headers=auth).json()["video_sessions"][0]["map"]["boundary"] == SQUARE[:3]
+    assert drone1(api, auth)["map"]["boundary"] == SQUARE[:3]
     assert api.get("/v1/worker/video-sessions/drone1", headers=WORKER).json()["map"] is None
 
 
@@ -44,7 +58,7 @@ def test_worker_assignment_gets_alignment(api, auth):
 
 def test_no_map_yet(api, auth):
     assert api.get(f"{URL}/map-image", headers=auth).status_code == 404
-    assert api.get("/v1/events/evt_demo1", headers=auth).json()["video_sessions"][0]["map"] is None
+    assert drone1(api, auth)["map"] is None
 
 
 @pytest.mark.parametrize(
@@ -78,3 +92,35 @@ def test_unknown_session_or_event(api, auth):
 def test_requires_supervisor(api):
     assert api.put(f"{URL}/site-map", data={"boundary": "[]"}).status_code == 401
     assert api.get(f"{URL}/map-image").status_code == 401
+
+
+# --- Upload vs the seed's static fallback (#35) -------------------------------------------------------------
+
+
+def test_upload_replaces_static_fallback_and_seeded_alignment(api, auth, session, demo_config):
+    from app.seed import seed
+
+    seed(session, demo_config)  # puts back drone1's static map and config landmarks
+    assert drone1(api, auth)["map"] == {"image": "/maps/field.svg"}
+    assert api.get("/v1/worker/video-sessions/drone1", headers=WORKER).json()["map"] is not None
+
+    uploaded = {"frame_points": SQUARE, "map_points": [[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]]}
+    put(api, auth, alignment=uploaded)
+    assert drone1(api, auth)["map"] == {"boundary": SQUARE}
+    assert api.get("/v1/worker/video-sessions/drone1", headers=WORKER).json()["map"] == uploaded
+
+
+def test_reseed_never_overwrites_an_upload(api, auth, session, demo_config):
+    """The API container seeds on every start, so a restart must keep the uploaded map and alignment."""
+    from app.seed import seed
+
+    put(api, auth, alignment=ALIGNMENT)
+    session.expire_all()  # the real seed runs in a fresh session at API start
+    seed(session, demo_config)
+    assert drone1(api, auth)["map"] == {"boundary": SQUARE}
+    assert api.get("/v1/worker/video-sessions/drone1", headers=WORKER).json()["map"] == ALIGNMENT
+
+    put(api, auth)  # an upload without alignment: no dots until one is uploaded, even after a reseed
+    session.expire_all()
+    seed(session, demo_config)
+    assert api.get("/v1/worker/video-sessions/drone1", headers=WORKER).json()["map"] is None

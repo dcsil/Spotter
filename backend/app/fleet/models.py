@@ -2,7 +2,7 @@ from datetime import datetime
 
 from sqlmodel import Field, SQLModel
 
-from app.db import JSONType, UTCDateTime, utcnow
+from app.db import NullableJSONType, UTCDateTime, utcnow
 
 
 class Drone(SQLModel, table=True):
@@ -30,11 +30,14 @@ class VideoSession(SQLModel, table=True):
     # Object-storage key of the reference frame the dashboard shows as this session's site map.
     map_image_ref: str | None = Field(default=None, max_length=512)
     # [[x, y], ...] outline of the monitored area, in fractions (0..1) of the map image.
-    site_boundary: list[list[float]] | None = Field(default=None, sa_type=JSONType)
+    site_boundary: list[list[float]] | None = Field(default=None, sa_type=NullableJSONType)
     # Where the reference frame came from: {reference_at_s, frame_cnt, width, height, telemetry}.
-    site_map_meta: dict | None = Field(default=None, sa_type=JSONType)
+    site_map_meta: dict | None = Field(default=None, sa_type=NullableJSONType)
     # {frame_points, map_points}: 4 landmark pairs (fractions) the worker uses to place alerts on the map.
-    map_alignment: dict | None = Field(default=None, sa_type=JSONType)
+    # Comes with the uploaded site map; the seed only fills it for a session with no upload.
+    map_alignment: dict | None = Field(default=None, sa_type=NullableJSONType)
+    # Fallback before a site map is uploaded: static image bundled with the dashboard, e.g. "/maps/field.svg".
+    map_image: str | None = Field(default=None, max_length=512)
     created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime, nullable=False)
     updated_at: datetime = Field(
         default_factory=utcnow, sa_type=UTCDateTime, nullable=False, sa_column_kwargs={"onupdate": utcnow}
