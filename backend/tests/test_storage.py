@@ -2,7 +2,7 @@ import boto3
 import pytest
 from moto import mock_aws
 
-from app.storage import SnapshotNotFound, SnapshotStore, snapshot_key
+from app.storage import SnapshotNotFound, SnapshotStore, site_map_key, snapshot_key
 
 
 @pytest.fixture
@@ -21,6 +21,16 @@ def test_snapshot_key_layout():
 def test_snapshot_key_rejects_unsafe_parts(bad):
     with pytest.raises(ValueError, match="unsafe"):
         snapshot_key("evt_demo1", "drone1", bad)
+
+
+def test_site_map_key_layout():
+    assert site_map_key("evt_demo1", "drone1") == "site-maps/evt_demo1/drone1.jpg"
+
+
+@pytest.mark.parametrize("bad", ["../etc", "a/b", "", ".hidden"])
+def test_site_map_key_rejects_unsafe_parts(bad):
+    with pytest.raises(ValueError, match="unsafe"):
+        site_map_key("evt_demo1", bad)
 
 
 def test_ensure_bucket_is_idempotent(store):

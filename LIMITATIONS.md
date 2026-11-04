@@ -6,17 +6,17 @@ This file tracks deliberate simplifications and open gaps for Demo 1. See #15.
 
 - Zones are drawn as frame fractions (0..1), not ground coordinates. Demo 1 has no camera pose, so the spec's PostGIS ground polygons are deferred to a later phase.
 - `config/demo-event.json` contains a placeholder restricted-zone polygon for the Okutama-Action clip. Real polygons come from the footage labelling in #6.
-- `event.map_image_ref` is empty until the dashboard map asset is added in #11.
+- `event.map_image_ref` is unused by the dashboard; maps are per video session (sample SVGs in `frontend/public/maps/`).
 - No application `user` table yet; Supabase Auth owns user accounts and `decided_by` stores the verified Supabase user UUID.
 
 ## Crowding and site maps (#35)
 
-- The map landmarks in `config/demo-event.json` are placeholders that map the frame straight onto the map. Real `frame_points` and `map_points` have to be picked from the Demo 2 clips and the site map images (#36) before map placement (M1) can be measured. Until then, `map_point` values are not real positions.
-- `/maps/crowd.svg` is a placeholder name for drone2's crowd-scene map; it must match the file #36 adds to `frontend/public/maps/`. `/maps/field.svg` matches #36.
+- The map landmarks in `config/demo-event.json` are placeholders for the static fallback maps: they copy frame positions straight onto the map, so their `map_point` values are not real positions. Real landmarks come with an uploaded site map (`PUT .../site-map` with `alignment`, picked with the `eval/tools` site map tools). Map placement (M1) needs an uploaded map with its alignment.
+- Uploading a site map without an alignment shows the photo and border but no alert dots until an alignment is uploaded. The previous alignment is dropped because its landmarks belong to the old image.
 - The alignment is fixed for each video session, so it is only accurate while the drone hovers in one spot. A drone that moves needs camera pose or per-frame alignment.
 - Crowding folds by zone with no time limit while it continues. A crowd the supervisor dismissed stays dismissed while the zone remains over capacity, even if the crowd grows. Breaches already behaved this way per track.
 - `people_count` and `map_point` show the latest detection. Their history is only kept in `detection` rows.
-- Map images are static files bundled with the dashboard, not stored per event in S3. Changing a map needs a frontend deploy.
+- The static fallback maps are bundled with the dashboard, so changing one needs a frontend deploy. Uploaded site maps (S3) don't.
 - Ingest locks the zone row before uploading the snapshot (from #10). If snapshot storage hangs, later detections on that zone queue behind it. We found this while testing #35 against a failing local SeaweedFS.
 
 ## API (#10)
@@ -28,7 +28,10 @@ This file tracks deliberate simplifications and open gaps for Demo 1. See #15.
 
 ## Dashboard (#11)
 
-- The event map is a placeholder with a zone pin. It stays that way until `map_image_ref` points at a stored map and the API can serve it.
+- The site map is the reference hover frame a supervisor uploaded per video session (`eval/tools/define_site_map.py`), with the monitored-area border drawn by hand, or a sample SVG in `frontend/public/maps/` when none was uploaded. It is a fixed picture: it does not show where the drone is, and `map_point` dots only stay right while the camera is near the pose used for the 4-point alignment.
+- The border and the GPS/altitude read from the DJI SRT are stored as given. The SRT does not change the border, and the border is in image fractions, not ground coordinates. The SRT from our drones has no gimbal angles, so a ground outline can't be computed from it.
+- `--identity-alignment` assumes the live stream starts from the same view as the reference frame. If it doesn't, alert dots land in the wrong place until the alignment is redone.
+- The worker can send `map_point`, but the API doesn't store it on incidents yet, so real alerts show no dots.
 - The dashboard signs in via `POST /v1/auth/login` (Supabase-backed proxy); the UI stores the token in session storage and does not refresh it automatically.
 - The alert feed polls every 1.5 s instead of pushing updates.
 

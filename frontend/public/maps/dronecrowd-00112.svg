@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+<rect width="1920" height="1080" fill="#f4f4f5"/>
+<path d="M 0 368 L 1920 368 L 1920 632 L 0 632 Z" fill="none" stroke="#27272a" stroke-width="6" stroke-linejoin="round" data-kind="road"/>
+<path d="M 0 760 L 1920 760 L 1920 1080 L 0 1080 Z" fill="none" stroke="#52525b" stroke-width="3" stroke-linejoin="round" data-kind="area"/>
+<path d="M 0 0 L 1920 0 L 1920 504 L 0 504 Z" fill="none" stroke="#52525b" stroke-width="3" stroke-linejoin="round" data-kind="area"/>
+<path d="M 0 0 L 1852 0 L 1852 312 L 0 312 Z" fill="none" stroke="#52525b" stroke-width="3" stroke-linejoin="round" data-kind="area"/>
+<path d="M 0 592 L 1920 592 L 1920 888 L 0 888 Z" fill="none" stroke="#52525b" stroke-width="3" stroke-linejoin="round" data-kind="area"/>
+<path d="M 1232 0 L 1552 0 L 1552 180 L 1232 180 Z" fill="none" stroke="#52525b" stroke-width="3" stroke-linejoin="round" data-kind="area"/>
+<path d="M 0 362 L 1910 362 L 1910 502 L 0 502 Z" fill="#52525b" fill-opacity="0.12" stroke="#3f3f46" stroke-width="4" stroke-linejoin="round" data-kind="box" data-label="stalls-north"/>
+<path d="M 0 610 L 1910 610 L 1910 729 L 0 729 Z" fill="#52525b" fill-opacity="0.12" stroke="#3f3f46" stroke-width="4" stroke-linejoin="round" data-kind="box" data-label="stalls-south"/>
+</svg>

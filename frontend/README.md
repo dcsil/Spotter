@@ -29,7 +29,11 @@ If sign-in shows **Not Found**, another app may be bound to port 8000 (check `cu
 
 ## Event map
 
-The map is a placeholder with a pin at the zone's `pin_x` / `pin_y`. To show a real map once it is stored and served by the API, return `{ mode: "image", url }` from `src/hooks/useEventMapUrl.ts`; `EventMapPlaceholder` already renders it and keeps the pin.
+The dashboard always shows a site map for the video session on screen. If a supervisor uploaded one, it is the reference frame photo with the monitored-area border drawn over it (green outline). Otherwise it falls back to the sample SVGs `public/maps/field.svg` (drone1) and `public/maps/crowd.svg` (drone2), or a session's fixed `map.image` URL. Alerts with a `map_point` (fractions 0..1 of the map) get a clickable dot; alerts without one fall back to the zone pin.
+
+To make a real map, draw the border on a frame from the hover footage and upload it: see "Site map border" in `eval/tools/README.md` (`define_site_map.py`, then `upload_site_map.py`). The map is a fixed picture; it does not follow the drone. `eval/tools/trace_site_map.py` can still auto-trace a sample SVG, but it is only for quick mocks.
+
+Until the API returns `map_point` (C18), set `VITE_MOCK_DEMO2=true` to show fixture alerts (`src/fixtures/demo2.ts`) so the dots can be tried. Delete the fixtures and the flag once C18 lands. Dispatch/dismiss on fixture alerts will fail (they are not in the API).
 
 ## Run it (Docker)
 

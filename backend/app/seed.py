@@ -60,9 +60,16 @@ def seed(session: Session, config: SeedConfig) -> Counter[str]:
             "drone_id": v.drone_id,
             "stream_path": v.stream_path,
             "map_image": m and m.image,
-            "map_frame_points": m and m.frame_points and [[x, y] for x, y in m.frame_points],
-            "map_points": m and m.map_points and [[x, y] for x, y in m.map_points],
         }
+        # The config's landmarks fit its static image. An uploaded site map brings its own alignment (or none),
+        # and the seed runs on every API start, so it must never overwrite an upload.
+        existing = session.get(VideoSession, v.id)
+        if existing is None or existing.map_image_ref is None:
+            values["map_alignment"] = (
+                {"frame_points": [[x, y] for x, y in m.frame_points], "map_points": [[x, y] for x, y in m.map_points]}
+                if m and m.frame_points
+                else None
+            )
         stats[f"video session {_upsert(session, VideoSession, v.id, values)}"] += 1
     session.flush()
     for z in config.zones:

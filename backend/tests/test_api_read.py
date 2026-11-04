@@ -51,7 +51,7 @@ def test_session_without_map_returns_null(api, auth, session):
     from app.models import VideoSession
 
     vs = session.get(VideoSession, "drone2")
-    vs.map_image = vs.map_frame_points = vs.map_points = None
+    vs.map_image = vs.map_alignment = None
     session.commit()
     event = api.get("/v1/events/evt_demo1", headers=auth).json()
     assert event["video_sessions"][1]["map"] is None
@@ -72,7 +72,7 @@ def test_worker_assignment_has_capacity_and_alignment(api):
     """The shape ml-workers reads: zones[].capacity and map.frame_points / map.map_points."""
     body = api.get("/v1/worker/video-sessions/drone2", headers={"X-Worker-Key": "worker-key"}).json()
     assert [(z["id"], z["capacity"]) for z in body["zones"]] == [("zone_crowd_1", 6)]
-    assert body["map"]["image"] == "/maps/crowd.svg"
+    assert set(body["map"]) == {"frame_points", "map_points"}
     assert len(body["map"]["frame_points"]) == 4 and len(body["map"]["map_points"]) == 4
 
 

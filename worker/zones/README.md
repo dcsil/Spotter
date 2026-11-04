@@ -38,6 +38,8 @@ Same `id` may appear on multiple segments (e.g. camera moves); intervals for a g
 
 `reference_at_s` is the frame time used when tracing the polygon (for review only).
 
+These polygons are the zones the worker watches. The outline of the whole monitored area (the dashboard map) is drawn separately with `eval/tools/define_site_map.py`.
+
 Convert to API fractions: `eval/tools/zone_geometry.py` → `polygon_px_to_fractions()`.
 
 ## Edit polygons

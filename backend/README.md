@@ -56,8 +56,12 @@ A worker sends breaches as 1.1 only when it has a `map_point`. The API accepts 1
 The contracts are `contracts/openapi.json`, `contracts/detection-event.v1.schema.json` and `contracts/detection-event.v1.1.schema.json`. Regenerate them after changing a route: `uv run python -m app.export_contracts`.
 
 **Site maps.** Each video session has its own site map, because each drone covers its own area:
-- `GET /v1/events/{id}` returns `video_sessions[].map.image` for the dashboard. Map images are static files in `frontend/public/maps/`.
-- `GET /v1/worker/video-sessions/{id}` returns the zones with their `capacity` and `map: {image, frame_points, map_points}`. The worker builds a projection from the 4 landmark pairs and sends each alert's `map_point`.
+- A supervisor uploads the session's site map: `PUT /v1/events/{event}/video-sessions/{session}/site-map` with a JPEG reference frame, the monitored-area `boundary` and optionally `meta` and `alignment` (4 landmark pairs). It replaces the previous map, alignment included. The image is stored in the snapshot bucket and served by `GET .../map-image` (bearer token).
+- `GET /v1/events/{id}` returns `video_sessions[].map`:
+  - `{boundary}` once a map is uploaded; the dashboard fetches the image from `map-image`
+  - otherwise `{image}`, a static fallback from the seed config, such as `/maps/field.svg` in `frontend/public/maps/`
+  - `null` when neither exists
+- `GET /v1/worker/video-sessions/{id}` returns the zones with their `capacity` and `map: {frame_points, map_points}` (or `null`). The worker builds a projection from the 4 landmark pairs and sends each alert's `map_point`.
 - Incidents return `video_session_id`, so the dashboard knows which map a `map_point` is on.
 - A zone with a `capacity` is counted for crowding. The worker then skips breach alerts in that zone.
 
@@ -97,10 +101,11 @@ All timestamps are `timestamptz` in UTC. A naive datetime is rejected on write.
 **drone**: `id`, `name`, `model`, `created_at`, `updated_at`
 
 **videosession**: one camera stream on the Media Gateway.
-`id` (what the worker passes as `VIDEO_SESSION_ID`), `event_id`, `drone_id`, `stream_path` (unique; `drone1` means `rtsp://<gateway>:8554/drone1`), `map_image`, `map_frame_points`, `map_points`, `created_at`, `updated_at`
+`id` (what the worker passes as `VIDEO_SESSION_ID`), `event_id`, `drone_id`, `stream_path` (unique; `drone1` means `rtsp://<gateway>:8554/drone1`), `map_image_ref`, `site_boundary`, `site_map_meta`, `map_alignment`, `map_image`, `created_at`, `updated_at`
 
-- `map_image` is the static path of the session's site map, e.g. `/maps/field.svg`.
-- `map_frame_points` / `map_points` are 4 landmarks in the video frame and the same 4 on the map, as fractions. The database requires both sets or neither, and a map image if they're set. The seed also rejects 3 landmarks on one line, since no projection can be built from that.
+- `map_image_ref`, `site_boundary` and `site_map_meta` describe the uploaded site map: the object key of the reference frame, the monitored-area outline (fractions of the image) and where the frame came from.
+- `map_alignment` is `{frame_points, map_points}`: 4 landmarks in the video frame and the same 4 on the map, as fractions. It is the only copy the worker reads. An upload sets it (or clears it). The seed fills it from the config only while no map is uploaded, so restarts never overwrite an upload.
+- `map_image` is the static fallback shown before an upload, e.g. `/maps/field.svg`.
 
 **eventzone**: a named area watched by one video session.
 `id`, `event_id`, `video_session_id`, `name`, `type` (`restricted` / `monitor` / `landing`), `polygon`, `pin_x`, `pin_y`, `capacity`, `revision`, `created_at`, `updated_at`
@@ -161,7 +166,7 @@ The zone in `demo-event.json` is a starting point. The real polygons come from t
 }
 ```
 
-`map` is optional. A map without the two point sets shows pins only. The landmarks and the `/maps/crowd.svg` name are placeholders until the Demo 2 clips and map images (#36) exist; see `LIMITATIONS.md`.
+`map` is optional and describes the static fallback. A map without the two point sets shows pins only. The seed checks the landmarks (no 3 on one line, since no projection can be built from that). Its landmarks are placeholders; an uploaded site map replaces both the image and the alignment. See `LIMITATIONS.md`.
 
 ## Changing the schema
 

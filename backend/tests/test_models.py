@@ -122,18 +122,22 @@ def test_crowding_detection_shape_enforced(session, zone, demo_config):
         session.commit()
 
 
-def test_map_alignment_needs_both_point_sets_and_an_image(session, zone):
+def test_empty_site_map_json_is_sql_null(session, zone):
+    """None must be stored as SQL NULL, not the JSON literal 'null', so IS NULL queries and migrations see it."""
+    import sqlalchemy as sa
+
     from app.models import VideoSession
 
     vs = session.get(VideoSession, "drone1")
-    vs.map_image = None
-    with pytest.raises(IntegrityError):
-        session.commit()
-    session.rollback()
-    vs = session.get(VideoSession, "drone1")
-    vs.map_points = None
-    with pytest.raises(IntegrityError):
-        session.commit()
+    vs.map_alignment = vs.site_boundary = vs.site_map_meta = None
+    session.commit()
+    row = session.execute(
+        sa.text(
+            "SELECT map_alignment IS NULL, site_boundary IS NULL, site_map_meta IS NULL"
+            " FROM videosession WHERE id = 'drone1'"
+        )
+    ).one()
+    assert tuple(row) == (1, 1, 1)
 
 
 def test_negative_capacity_rejected(session, zone):

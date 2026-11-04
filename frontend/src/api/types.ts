@@ -4,16 +4,15 @@ export interface Incident {
   id: string;
   zone_id: string;
   zone_name: string;
-  /** Session whose site map `map_point` is on. */
-  video_session_id: string;
+  /** Session whose site map `map_point` is on (the API always sends it; the demo fixtures don't). */
+  video_session_id?: string;
   type: "zone_breach" | "crowding" | (string & {});
   confidence: number;
-  /** zone_breach only. */
-  track_id: number | null;
-  /** Latest count, crowding only. */
-  people_count: number | null;
-  /** Latest [x, y] on the site map, fractions 0..1. */
-  map_point: [number, number] | null;
+  track_id?: number | null;
+  /** C18: crowding alerts carry a head count. */
+  people_count?: number | null;
+  /** C18: [x, y] as fractions (0..1) of the site map image. */
+  map_point?: [number, number] | null;
   status: IncidentStatus;
   has_snapshot: boolean;
   detection_count: number;
@@ -34,13 +33,7 @@ export interface Zone {
   polygon: number[][];
   pin_x: number;
   pin_y: number;
-  /** Set means the zone is counted for crowding. */
-  capacity: number | null;
-}
-
-export interface SiteMap {
-  /** Static path under frontend/public, e.g. "/maps/field.svg". */
-  image: string;
+  capacity?: number | null;
 }
 
 export interface VideoSession {
@@ -48,7 +41,11 @@ export interface VideoSession {
   drone_id: string;
   drone_name: string;
   stream_path: string;
-  map: SiteMap | null;
+  /**
+   * Uploaded site map: the API sends the border (fractions of the map image) and the image is fetched with the token.
+   * Before an upload: `image` is a static fallback under frontend/public, e.g. "/maps/field.svg".
+   */
+  map?: { image?: string; boundary?: [number, number][] } | null;
 }
 
 export interface EventDetails {

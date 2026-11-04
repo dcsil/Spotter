@@ -14,7 +14,7 @@ app = FastAPI(title="Spotter Core API", version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=get_settings().cors_origins,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "PUT"],
     allow_headers=["Authorization", "Content-Type"],
 )
 for router in (auth_router, events_router, fleet_router, incidents_router, ingest_router):

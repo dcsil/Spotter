@@ -22,7 +22,7 @@ def test_seed_has_site_map_and_alignment_for_each_drone(session, demo_config):
     assert len({vs.drone_id for vs in sessions}) == 2
     for vs in sessions:
         assert vs.map_image.startswith("/maps/")
-        assert len(vs.map_frame_points) == 4 and len(vs.map_points) == 4
+        assert len(vs.map_alignment["frame_points"]) == 4 and len(vs.map_alignment["map_points"]) == 4
     assert any(z.capacity for z in session.exec(select(EventZone)))
 
 
