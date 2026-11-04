@@ -47,7 +47,11 @@ export default function EventMapPanel({ token, event, incidents, selectedId, onS
               <button
                 key={i.id}
                 type="button"
-                className={i.id === selectedId ? "map-dot selected" : "map-dot"}
+                className={
+                  i.id === selectedId
+                    ? `map-dot selected${i.type === "crowding" ? " crowding" : ""}`
+                    : `map-dot${i.type === "crowding" ? " crowding" : ""}`
+                }
                 style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
                 aria-label={`${i.zone_name} ${i.type === "crowding" ? "crowding" : "breach"}`}
                 onClick={() => onSelect(i.id)}

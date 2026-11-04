@@ -2,7 +2,6 @@ import { Fragment, useEffect, useState } from "react";
 import { getEvent } from "../api/client";
 import type { EventDetails } from "../api/types";
 import { useAuth } from "../auth/AuthProvider";
-import { demo2Event, demo2Incidents, useDemo2Mocks } from "../fixtures/demo2";
 import { useIncidentPoll } from "../hooks/useIncidentPoll";
 import DecisionControls from "./DecisionControls";
 import EventMapPanel from "./EventMapPanel";
@@ -15,11 +14,7 @@ export default function Dashboard({ token }: { token: string }) {
   const { supervisor, logout } = useAuth();
   const poll = useIncidentPoll(token, eventId);
   const { refresh } = poll;
-  const [liveEvent, setEvent] = useState<EventDetails | null>(null);
-  // Temporary until C18: fixtures supply map_point and per-session maps.
-  const incidents = useDemo2Mocks ? demo2Incidents : poll.incidents;
-  const error = useDemo2Mocks ? null : poll.error;
-  const event = useDemo2Mocks ? demo2Event : liveEvent;
+  const [event, setEvent] = useState<EventDetails | null>(null);
   const [eventError, setEventError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -39,7 +34,7 @@ export default function Dashboard({ token }: { token: string }) {
     };
   }, [token]);
 
-  // Fall back to the newest alert when nothing is selected or the selection was decided.
+  const incidents = poll.incidents;
   const selected = incidents.find((i) => i.id === selectedId) ?? incidents[0] ?? null;
   return (
     <main className="app wide">
@@ -56,14 +51,15 @@ export default function Dashboard({ token }: { token: string }) {
         </div>
       </header>
 
-      {error && <p className="error">Alert feed unavailable ({error}). Retrying…</p>}
-      {eventError && !useDemo2Mocks && <p className="error">Event details unavailable ({eventError}).</p>}
+      {poll.error && <p className="error">Alert feed unavailable ({poll.error}). Retrying…</p>}
+      {eventError && <p className="error">Event details unavailable ({eventError}).</p>}
 
       <div className="layout">
         <section className="panel" aria-label="Alert feed">
           <h2>New alerts ({incidents.length})</h2>
           <IncidentList
             incidents={incidents}
+            zones={event?.zones ?? []}
             selectedId={selected?.id ?? null}
             onSelect={setSelectedId}
           />
@@ -71,9 +67,8 @@ export default function Dashboard({ token }: { token: string }) {
 
         <div className="column">
           {selected ? (
-            // One key on the wrapper: sibling keys must be unique, or React keeps stale panels.
             <Fragment key={selected.id}>
-              <IncidentDetail token={token} incident={selected} />
+              <IncidentDetail token={token} incident={selected} event={event} />
               <DecisionControls token={token} incidentId={selected.id} onDone={refresh} />
             </Fragment>
           ) : (
