@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
 from app.auth.routes import current_supervisor
@@ -19,6 +19,11 @@ class ZoneOut(BaseModel):
     polygon: list[list[float]]
     pin_x: float
     pin_y: float
+    capacity: int | None
+
+
+class SiteMapOut(BaseModel):
+    image: str = Field(description="Static path of the site map image, e.g. /maps/field.svg")
 
 
 class VideoSessionOut(BaseModel):
@@ -26,6 +31,7 @@ class VideoSessionOut(BaseModel):
     drone_id: str
     drone_name: str
     stream_path: str
+    map: SiteMapOut | None
 
 
 class EventOut(BaseModel):
@@ -50,7 +56,13 @@ def get_event(event_id: str, session: Annotated[Session, Depends(get_session)]) 
         name=event.name,
         map_image_ref=event.map_image_ref,
         video_sessions=[
-            VideoSessionOut(id=vs.id, drone_id=d.id, drone_name=d.name, stream_path=vs.stream_path)
+            VideoSessionOut(
+                id=vs.id,
+                drone_id=d.id,
+                drone_name=d.name,
+                stream_path=vs.stream_path,
+                map=None if vs.map_image is None else SiteMapOut(image=vs.map_image),
+            )
             for vs, d in sessions
         ],
         zones=[ZoneOut.model_validate(z, from_attributes=True) for z in zones],

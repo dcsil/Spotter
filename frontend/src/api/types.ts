@@ -4,9 +4,16 @@ export interface Incident {
   id: string;
   zone_id: string;
   zone_name: string;
-  type: string;
+  /** Session whose site map `map_point` is on. */
+  video_session_id: string;
+  type: "zone_breach" | "crowding" | (string & {});
   confidence: number;
-  track_id: number;
+  /** zone_breach only. */
+  track_id: number | null;
+  /** Latest count, crowding only. */
+  people_count: number | null;
+  /** Latest [x, y] on the site map, fractions 0..1. */
+  map_point: [number, number] | null;
   status: IncidentStatus;
   has_snapshot: boolean;
   detection_count: number;
@@ -27,6 +34,13 @@ export interface Zone {
   polygon: number[][];
   pin_x: number;
   pin_y: number;
+  /** Set means the zone is counted for crowding. */
+  capacity: number | null;
+}
+
+export interface SiteMap {
+  /** Static path under frontend/public, e.g. "/maps/field.svg". */
+  image: string;
 }
 
 export interface VideoSession {
@@ -34,6 +48,7 @@ export interface VideoSession {
   drone_id: string;
   drone_name: string;
   stream_path: string;
+  map: SiteMap | null;
 }
 
 export interface EventDetails {

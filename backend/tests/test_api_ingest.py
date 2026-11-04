@@ -187,27 +187,162 @@ def test_validation_errors_use_standard_shape(api):
 
 
 def test_zone_on_another_session_is_rejected(api, session):
-    from app.models import EventZone
+    # zone_restricted_1 is watched by drone1, not drone2.
+    assert report(api, video_session_id="drone2", drone_id="drn_02", zone_id="zone_restricted_1").status_code == 422
 
-    zone = session.get(EventZone, "zone_restricted_1")
-    session.add(
-        EventZone(
-            id="zone_other",
-            event_id=zone.event_id,
-            video_session_id=zone.video_session_id,
-            name="Other",
-            type=zone.type,
-            polygon=zone.polygon,
-            pin_x=0.5,
-            pin_y=0.5,
-        )
+
+# --- Contract v1.1: crowding, people count, map point ---------------------------------------------------------
+
+
+def crowding(**overrides):
+    """What ml-workers/worker/publisher.py build_crowding_event sends: no track_id, no bbox."""
+    base = detection(
+        schema_version="1.1",
+        detection_id="crowd_1",
+        drone_id="drn_02",
+        video_session_id="drone2",
+        zone_id="zone_crowd_1",
+        type="crowding",
+        people_count=8,
+        map_point=[0.4, 0.5],
     )
-    session.commit()
-    from app.models import VideoSession
+    del base["track_id"], base["bbox"]
+    return base | overrides
 
-    session.add(VideoSession(id="drone2", event_id=zone.event_id, drone_id="drn_01", stream_path="drone2"))
-    session.commit()
-    assert report(api, video_session_id="drone2", zone_id="zone_restricted_1").status_code == 422
+
+def report_crowding(api, snapshot=JPEG, **overrides):
+    files = {"snapshot": ("frame.jpg", snapshot, "image/jpeg")} if snapshot is not None else None
+    return api.post(
+        "/v1/detections", data={"detection": json.dumps(crowding(**overrides))}, files=files, headers=WORKER
+    )
+
+
+def test_v1_1_crowding_ingests(api, session):
+    r = report_crowding(api)
+    assert r.status_code == 201 and r.json()["new_incident"] is True
+
+    incident = session.exec(select(Incident)).one()
+    assert (incident.type, incident.track_id, incident.people_count) == ("crowding", None, 8)
+    assert (incident.map_x, incident.map_y) == (0.4, 0.5)
+    det = session.exec(select(Detection)).one()
+    assert (det.schema_version, det.track_id, det.people_count, det.map_x, det.map_y) == ("1.1", None, 8, 0.4, 0.5)
+    assert det.payload["map_point"] == [0.4, 0.5]
+
+
+@pytest.mark.parametrize("map_point", ["absent", None], ids=["absent", "null"])
+def test_crowding_without_alignment_ingests(api, session, map_point):
+    """The worker sends map_point: null when the session has no alignment; absent is accepted too."""
+    body = crowding() | {"map_point": map_point}
+    if map_point == "absent":
+        del body["map_point"]
+    r = api.post("/v1/detections", data={"detection": json.dumps(body)}, headers=WORKER)
+    assert r.status_code == 201
+    incident = session.exec(select(Incident)).one()
+    assert incident.map_x is None and incident.map_y is None
+
+
+def test_crowding_folds_by_zone_and_shows_latest_count(api, session):
+    first = report_crowding(api, people_count=7, confidence=0.9).json()
+    # The worker re-sends every 30 s while the zone stays over capacity.
+    r = report_crowding(
+        api,
+        detection_id="crowd_2",
+        people_count=11,
+        confidence=0.6,
+        map_point=[0.45, 0.55],
+        captured_at="2026-10-20T12:00:30Z",
+        snapshot=JPEG + b"2",
+    )
+    assert r.status_code == 200 and r.json()["incident_id"] == first["incident_id"]
+
+    incident = session.exec(select(Incident)).one()
+    session.refresh(incident)
+    assert incident.detection_count == 2
+    assert incident.people_count == 11
+    assert (incident.map_x, incident.map_y) == (0.45, 0.55)
+    assert incident.confidence == 0.9
+    # The snapshot matches the count shown, even though it was less confident.
+    assert api.store.get_snapshot(incident.evidence_ref)[0] == JPEG + b"2"
+
+
+def test_late_crowding_detection_does_not_overwrite_latest_count(api, session):
+    report_crowding(api, people_count=9)
+    report_crowding(
+        api, detection_id="crowd_2", people_count=3, map_point=[0.9, 0.9], captured_at="2026-10-20T11:59:40Z"
+    )
+    incident = session.exec(select(Incident)).one()
+    session.refresh(incident)
+    assert incident.people_count == 9 and (incident.map_x, incident.map_y) == (0.4, 0.5)
+    assert incident.first_captured_at.isoformat() == "2026-10-20T11:59:40+00:00"
+
+
+def test_crowding_after_window_is_new_incident(api, session):
+    report_crowding(api)
+    r = report_crowding(api, detection_id="crowd_2", captured_at="2026-10-20T12:01:01Z")
+    assert r.status_code == 201 and r.json()["new_incident"] is True
+
+
+def test_breach_and_crowding_in_one_zone_stay_separate(api, session):
+    report(api)
+    r = report_crowding(
+        api,
+        drone_id="drn_01",
+        video_session_id="drone1",
+        zone_id="zone_restricted_1",
+        captured_at="2026-10-20T12:00:05Z",
+    )
+    assert r.json()["new_incident"] is True
+    assert {i.type for i in session.exec(select(Incident))} == {"zone_breach", "crowding"}
+
+
+def test_v1_1_breach_with_map_point_folds_with_v1_0(api, session):
+    """A worker with an alignment sends breaches as 1.1; the same track still folds into one incident."""
+    first = report(api).json()
+    r = report(
+        api, detection_id="det_2", schema_version="1.1", map_point=[0.2, 0.3], captured_at="2026-10-20T12:00:10Z"
+    )
+    assert r.status_code == 200 and r.json()["incident_id"] == first["incident_id"]
+    # A later point-less detection keeps the last known position instead of erasing it.
+    report(api, detection_id="det_3", captured_at="2026-10-20T12:00:20Z")
+
+    incident = session.exec(select(Incident)).one()
+    session.refresh(incident)
+    assert incident.detection_count == 3
+    assert (incident.map_x, incident.map_y) == (0.2, 0.3)
+    assert incident.people_count is None and incident.track_id == 7
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        crowding(track_id=3),
+        {k: v for k, v in crowding().items() if k != "people_count"},
+        crowding(people_count=-1),
+        crowding(map_point=[1.2, 0.5]),
+        crowding(map_point=[0.1, 0.2, 0.3]),
+        crowding(type="fight"),
+        detection(schema_version="1.1", people_count=4),
+        {k: v for k, v in detection(schema_version="1.1").items() if k != "track_id"},
+        detection(map_point=[0.1, 0.2]),
+        detection(type="crowding", people_count=4),
+    ],
+    ids=[
+        "crowd-with-track",
+        "crowd-no-count",
+        "negative-count",
+        "point-outside-map",
+        "point-3d",
+        "unknown-type",
+        "breach-with-count",
+        "breach-no-track",
+        "v1.0-with-map-point",
+        "v1.0-crowding",
+    ],
+)
+def test_bad_v1_1_detection_is_rejected(api, session, body):
+    r = api.post("/v1/detections", data={"detection": json.dumps(body)}, headers=WORKER)
+    assert r.status_code == 422
+    assert session.exec(select(Incident)).first() is None
 
 
 def test_snapshot_key_layout(api, session):

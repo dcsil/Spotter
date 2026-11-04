@@ -38,9 +38,28 @@ Missing or invalid login is 401; a wrong worker key is 403. `POST /v1/auth/login
 
 Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_JWKS_URL` (optional; otherwise derived from the project URL), `SUPERVISOR_EMAIL`, and a strong `WORKER_API_KEY` in the ignored `.env`. Create the supervisor account in Supabase Auth first; the backend does not register accounts. No Supabase secret/service-role key or shared JWT secret is needed. Token lifetime follows Supabase project settings; sign in again after expiry or let a Supabase client manage session refresh. Keep test-account passwords out of source control.
 
-`POST /v1/detections` is multipart: a `detection` field with JSON matching `contracts/detection-event.v1.schema.json`, and an optional `snapshot` JPEG (5 MB max). A detection of the same track in the same zone within 60 s of an existing incident folds into it (201 `new_incident: true` otherwise, 200 when folded); the incident keeps the most confident snapshot. Sending the same `detection_id` again returns its incident with `duplicate: true`. A decision is final: a second dispatch or dismiss is 409.
+`POST /v1/detections` is multipart: a `detection` field with JSON matching `contracts/detection-event.v1.schema.json` or `contracts/detection-event.v1.1.schema.json` (picked by `schema_version`), and an optional `snapshot` JPEG (5 MB max). Sending the same `detection_id` again returns its incident with `duplicate: true`. A decision is final: a second dispatch or dismiss is 409.
 
-The contracts are `contracts/openapi.json` and `contracts/detection-event.v1.schema.json`. Regenerate them after changing a route: `uv run python -m app.export_contracts`.
+Folding (201 `new_incident: true` for a new incident, 200 when folded):
+- `zone_breach`: same track in the same zone within 60 s. The incident keeps the most confident snapshot.
+- `crowding`: same zone within 60 s (a crowd has no track). The worker re-sends every 30 s while the zone stays over capacity, so one ongoing crowd is one incident. The incident shows the latest `people_count` and the snapshot that goes with it.
+- For both, `people_count` and `map_point` follow the most recently *captured* detection, so a late retry can't roll them back. A detection without a `map_point` keeps the last known one.
+
+Contract v1.1 adds to 1.0 without changing it, so 1.0 workers keep working:
+- `type`: `zone_breach` or `crowding`
+- `track_id`: required for `zone_breach`, absent for `crowding`
+- `people_count`: required for `crowding`
+- `map_point`: optional `[x, y]` on the video session's site map, fractions 0..1. It can be absent or `null` (the worker sends `null` when the session has no alignment).
+
+A worker sends breaches as 1.1 only when it has a `map_point`. The API accepts 1.0 and 1.1 breaches and folds them together.
+
+The contracts are `contracts/openapi.json`, `contracts/detection-event.v1.schema.json` and `contracts/detection-event.v1.1.schema.json`. Regenerate them after changing a route: `uv run python -m app.export_contracts`.
+
+**Site maps.** Each video session has its own site map, because each drone covers its own area:
+- `GET /v1/events/{id}` returns `video_sessions[].map.image` for the dashboard. Map images are static files in `frontend/public/maps/`.
+- `GET /v1/worker/video-sessions/{id}` returns the zones with their `capacity` and `map: {image, frame_points, map_points}`. The worker builds a projection from the 4 landmark pairs and sends each alert's `map_point`.
+- Incidents return `video_session_id`, so the dashboard knows which map a `map_point` is on.
+- A zone with a `capacity` is counted for crowding. The worker then skips breach alerts in that zone.
 
 ## Layout
 
@@ -78,10 +97,15 @@ All timestamps are `timestamptz` in UTC. A naive datetime is rejected on write.
 **drone**: `id`, `name`, `model`, `created_at`, `updated_at`
 
 **videosession**: one camera stream on the Media Gateway.
-`id` (what the worker passes as `VIDEO_SESSION_ID`), `event_id`, `drone_id`, `stream_path` (unique; `drone1` means `rtsp://<gateway>:8554/drone1`), `created_at`, `updated_at`
+`id` (what the worker passes as `VIDEO_SESSION_ID`), `event_id`, `drone_id`, `stream_path` (unique; `drone1` means `rtsp://<gateway>:8554/drone1`), `map_image`, `map_frame_points`, `map_points`, `created_at`, `updated_at`
+
+- `map_image` is the static path of the session's site map, e.g. `/maps/field.svg`.
+- `map_frame_points` / `map_points` are 4 landmarks in the video frame and the same 4 on the map, as fractions. The database requires both sets or neither, and a map image if they're set. The seed also rejects 3 landmarks on one line, since no projection can be built from that.
 
 **eventzone**: a named area watched by one video session.
-`id`, `event_id`, `video_session_id`, `name`, `type` (`restricted` / `monitor` / `landing`), `polygon`, `pin_x`, `pin_y`, `revision`, `created_at`, `updated_at`
+`id`, `event_id`, `video_session_id`, `name`, `type` (`restricted` / `monitor` / `landing`), `polygon`, `pin_x`, `pin_y`, `capacity`, `revision`, `created_at`, `updated_at`
+
+- `capacity` (optional, at least 0) means the zone is counted for crowding: an alert fires once more people than this stay inside.
 
 - `polygon` is `[[x, y], ...]` as fractions of frame width and height, with `[0, 0]` at the top-left. That way it works at any resolution. The seed requires at least 3 points, all inside the frame, and a non-zero area.
 - `pin_x`, `pin_y` are the zone's position on the event map image, also fractions.
@@ -89,15 +113,16 @@ All timestamps are `timestamptz` in UTC. A naive datetime is rejected on write.
 - Demo 1 has no camera pose, so zones are drawn on the frame, not the ground. The spec's PostGIS ground polygons replace this later, and alerts never claim a ground coordinate.
 
 **incident**: what the supervisor sees and decides on.
-`id` (UUID), `zone_id`, `zone_revision`, `type`, `confidence` (highest so far), `track_id`, `first_captured_at`, `last_captured_at`, `created_at`, `first_seen_at`, `status` (`new` / `dispatched` / `dismissed`), `decided_by`, `decided_at`, `dismiss_reason`, `evidence_ref`, `detection_count`
+`id` (UUID), `zone_id`, `zone_revision`, `type` (`zone_breach` / `crowding`), `confidence` (highest so far), `track_id` (breaches only), `people_count` (crowding, latest), `map_x`, `map_y` (latest site-map position; the API returns them as `map_point`), `first_captured_at`, `last_captured_at`, `created_at`, `first_seen_at`, `status` (`new` / `dispatched` / `dismissed`), `decided_by`, `decided_at`, `dismiss_reason`, `evidence_ref`, `detection_count`
 
-- Detections with the same track and zone within 60 s fold into one incident, whatever its status, so a dismissed person doesn't re-alert. `last_captured_at` and `detection_count` grow as they do.
+- Detections that fold (see the API section) join one incident, whatever its status, so a dismissed person or crowd doesn't re-alert. `last_captured_at` and `detection_count` grow as they do.
+- The database enforces the shape of each type: a breach has a `track_id`; a crowd has a `people_count` and no `track_id`. `map_x`/`map_y` are both set or both empty, and fractions. `detection` has the same checks.
 - Display latency for the eval (#12) is `first_seen_at - first_captured_at`.
 - The database enforces that a decision is complete: `decided_by` and `decided_at` are set exactly when `status` is not `new`. `dismiss_reason` is only allowed on dismissed incidents.
 - Indexes: `(status, created_at)` for the alert feed, `(zone_id, track_id, last_captured_at)` for the fold-in lookup.
 
 **detection**: every raw detection a worker sends, kept for dedupe, audit and eval.
-`detection_id` (primary key, so the same detection twice is a no-op), `incident_id`, `schema_version`, `event_id`, `drone_id`, `video_session_id`, `zone_id`, `type`, `confidence`, `track_id`, `model_version`, `captured_at`, `inferred_at`, `received_at`, `media_time_s`, `evidence_ref`, `payload` (the full JSON as received)
+`detection_id` (primary key, so the same detection twice is a no-op), `incident_id`, `schema_version`, `event_id`, `drone_id`, `video_session_id`, `zone_id`, `type`, `confidence`, `track_id`, `people_count`, `map_x`, `map_y`, `model_version`, `captured_at`, `inferred_at`, `received_at`, `media_time_s`, `evidence_ref`, `payload` (the full JSON as received)
 
 Enum columns are `VARCHAR` with a `CHECK` constraint instead of native Postgres enums, so adding a value is a one-line migration.
 
@@ -125,6 +150,18 @@ uv run python -m app.seed --skip-storage                         # database only
 ```
 
 The zone in `demo-event.json` is a starting point. The real polygons come from the footage labelling in #6.
+
+`demo-event.json` seeds two drones, each with a site map and alignment, and a crowd zone with a `capacity`:
+
+```json
+"map": {
+  "image": "/maps/field.svg",
+  "frame_points": [[x, y], [x, y], [x, y], [x, y]],
+  "map_points":   [[x, y], [x, y], [x, y], [x, y]]
+}
+```
+
+`map` is optional. A map without the two point sets shows pins only. The landmarks and the `/maps/crowd.svg` name are placeholders until the Demo 2 clips and map images (#36) exist; see `LIMITATIONS.md`.
 
 ## Changing the schema
 

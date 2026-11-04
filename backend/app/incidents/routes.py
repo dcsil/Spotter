@@ -25,9 +25,13 @@ class IncidentOut(BaseModel):
     id: uuid.UUID
     zone_id: str
     zone_name: str
+    # Which session's site map map_point is on (GET /v1/events/{id} video_sessions[].map.image).
+    video_session_id: str
     type: str
     confidence: float
-    track_id: int
+    track_id: int | None = Field(description="zone_breach only")
+    people_count: int | None = Field(description="Latest count, crowding only")
+    map_point: tuple[float, float] | None = Field(description="Latest [x, y] on the site map, fractions 0..1")
     status: IncidentStatus
     has_snapshot: bool
     detection_count: int
@@ -44,6 +48,8 @@ def to_out(incident: Incident, zone: EventZone) -> IncidentOut:
     return IncidentOut(
         **incident.model_dump(include=set(IncidentOut.model_fields)),
         zone_name=zone.name,
+        video_session_id=zone.video_session_id,
+        map_point=None if incident.map_x is None else (incident.map_x, incident.map_y),
         has_snapshot=incident.evidence_ref is not None,
     )
 

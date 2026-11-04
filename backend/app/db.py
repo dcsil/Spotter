@@ -22,6 +22,8 @@ SQLModel.metadata.naming_convention = {
 
 # JSONB on Postgres (indexable, compact); plain JSON elsewhere (SQLite in tests).
 JSONType = sa.JSON().with_variant(JSONB(), "postgresql")
+# For optional JSON columns: None is stored as SQL NULL, not the JSON literal 'null', so IS NULL checks hold.
+NullableJSONType = sa.JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql")
 
 
 def utcnow() -> datetime:

@@ -94,10 +94,52 @@ def test_naive_timestamp_rejected(session, zone):
         {"confidence": 1.5},
         {"detection_count": 0},
         {"last_captured_at": utcnow() - timedelta(minutes=1)},
+        {"track_id": None},  # breach without a track
+        {"type": "crowding", "people_count": 5},  # crowd with a track
+        {"type": "crowding", "track_id": None},  # crowd without a count
+        {"people_count": -1},
+        {"map_x": 0.5},  # half a point
+        {"map_x": 1.5, "map_y": 0.5},
     ],
 )
 def test_incident_constraints(session, zone, overrides):
     session.add(_incident(zone.id, **overrides))
+    with pytest.raises(IntegrityError):
+        session.commit()
+
+
+def test_crowding_incident_is_valid(session, zone):
+    session.add(_incident(zone.id, type="crowding", track_id=None, people_count=9, map_x=0.0, map_y=1.0))
+    session.commit()
+
+
+def test_crowding_detection_shape_enforced(session, zone, demo_config):
+    incident = _incident(zone.id, type="crowding", track_id=None, people_count=9)
+    session.add(incident)
+    session.commit()
+    session.add(_detection(incident, demo_config, type="crowding", track_id=None, people_count=None))
+    with pytest.raises(IntegrityError):
+        session.commit()
+
+
+def test_map_alignment_needs_both_point_sets_and_an_image(session, zone):
+    from app.models import VideoSession
+
+    vs = session.get(VideoSession, "drone1")
+    vs.map_image = None
+    with pytest.raises(IntegrityError):
+        session.commit()
+    session.rollback()
+    vs = session.get(VideoSession, "drone1")
+    vs.map_points = None
+    with pytest.raises(IntegrityError):
+        session.commit()
+
+
+def test_negative_capacity_rejected(session, zone):
+    from app.models import EventZone
+
+    session.get(EventZone, zone.id).capacity = -1
     with pytest.raises(IntegrityError):
         session.commit()
 
