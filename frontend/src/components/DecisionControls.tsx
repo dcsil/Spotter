@@ -33,7 +33,7 @@ export default function DecisionControls({ token, incidentId, onDone }: Props) {
   }
 
   return (
-    <section className="panel decision" aria-label="Decision">
+    <section className="decision" aria-label="Decision">
       <label>
         Dismiss reason (optional)
         <input
@@ -47,20 +47,17 @@ export default function DecisionControls({ token, incidentId, onDone }: Props) {
       <div className="actions">
         <button
           type="button"
-          className="dispatch"
+          className="confirm"
           disabled={pending}
           onClick={() => decide(() => dispatchIncident(token, incidentId))}
         >
-          Dispatch
+          Confirm
         </button>
         <button
           type="button"
+          className="dismiss"
           disabled={pending}
-          onClick={() =>
-            decide(() =>
-              dismissIncident(token, incidentId, reason.trim() || null),
-            )
-          }
+          onClick={() => decide(() => dismissIncident(token, incidentId, reason.trim() || null))}
         >
           Dismiss
         </button>

@@ -19,14 +19,18 @@ export default function IncidentList({ incidents, zones, selectedId, onSelect }:
         const kind = incidentKindLabel(incident, zone);
         const crowding = isCrowding(incident);
         return (
-          <li key={incident.id}>
+          <li key={incident.id} className="pop-in">
             <button
               type="button"
               className={incident.id === selectedId ? "selected" : undefined}
               onClick={() => onSelect(incident.id)}
             >
-              <strong>{incident.zone_name}</strong>
-              <span className={crowding ? "alert-kind crowding" : "alert-kind breach"}>{kind}</span>
+              <strong className={crowding ? "alert-kind crowding" : "alert-kind breach"}>
+                {crowding ? "Crowding" : "Zone breach"}
+              </strong>
+              <span>
+                {incident.zone_name} · {kind}
+              </span>
               <span>
                 {Math.round(incident.confidence * 100)}% ·{" "}
                 {new Date(incident.first_captured_at).toLocaleTimeString()}

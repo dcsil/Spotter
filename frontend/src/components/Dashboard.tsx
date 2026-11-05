@@ -1,12 +1,14 @@
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getEvent } from "../api/client";
 import type { EventDetails } from "../api/types";
 import { useAuth } from "../auth/AuthProvider";
 import { useIncidentPoll } from "../hooks/useIncidentPoll";
 import DecisionControls from "./DecisionControls";
+import GlassSurface from "./GlassSurface";
 import EventMapPanel from "./EventMapPanel";
 import IncidentDetail from "./IncidentDetail";
 import IncidentList from "./IncidentList";
+import LiveFeed from "./LiveFeed";
 
 const eventId = import.meta.env.VITE_EVENT_ID ?? "evt_demo1";
 
@@ -17,6 +19,9 @@ export default function Dashboard({ token }: { token: string }) {
   const [event, setEvent] = useState<EventDetails | null>(null);
   const [eventError, setEventError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const seenAlertIds = useRef<Set<string> | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -35,15 +40,35 @@ export default function Dashboard({ token }: { token: string }) {
   }, [token]);
 
   const incidents = poll.incidents;
-  const selected = incidents.find((i) => i.id === selectedId) ?? incidents[0] ?? null;
+  const selected = incidents.find((i) => i.id === selectedId) ?? null;
+
+  useEffect(() => {
+    if (selectedId && !incidents.some((i) => i.id === selectedId)) {
+      setSelectedId(null);
+    }
+  }, [incidents, selectedId]);
+
+  useEffect(() => {
+    const ids = incidents.map((incident) => incident.id);
+    const seen = seenAlertIds.current;
+    if (seen === null) {
+      seenAlertIds.current = new Set(ids);
+      if (ids.length > 0) setAlertsOpen(true);
+      return;
+    }
+    const arrived = ids.some((id) => !seen.has(id));
+    seenAlertIds.current = new Set(ids);
+    if (arrived) setAlertsOpen(true);
+  }, [incidents]);
+
   return (
-    <main className="app wide">
-      <header className="topbar">
-        <div>
-          <h1>Spotter</h1>
-          <p className="tagline">{event?.name ?? "Supervisor dashboard"}</p>
-        </div>
+    <main className="dash">
+      <header className="dash-header">
+        <h1>Supervisor dashboard</h1>
         <div className="user">
+          <span className="live-pill" aria-live="polite">
+            Live
+          </span>
           <span>{supervisor?.name}</span>
           <button type="button" onClick={logout}>
             Sign out
@@ -51,39 +76,65 @@ export default function Dashboard({ token }: { token: string }) {
         </div>
       </header>
 
-      {poll.error && <p className="error">Alert feed unavailable ({poll.error}). Retrying…</p>}
-      {eventError && <p className="error">Event details unavailable ({eventError}).</p>}
+      {poll.error && <p className="error banner">Alert feed unavailable ({poll.error}). Retrying…</p>}
+      {eventError && <p className="error banner">Event details unavailable ({eventError}).</p>}
 
-      <div className="layout">
-        <section className="panel" aria-label="Alert feed">
-          <h2>New alerts ({incidents.length})</h2>
-          <IncidentList
-            incidents={incidents}
-            zones={event?.zones ?? []}
-            selectedId={selected?.id ?? null}
-            onSelect={setSelectedId}
-          />
-        </section>
-
-        <div className="column">
-          {selected ? (
-            <Fragment key={selected.id}>
-              <IncidentDetail token={token} incident={selected} event={event} />
-              <DecisionControls token={token} incidentId={selected.id} onDone={refresh} />
-            </Fragment>
-          ) : (
-            <section className="panel">
-              <p className="hint">Waiting for alerts…</p>
-            </section>
+      <div className="dash-body">
+        <LiveFeed videoRef={videoRef} />
+        <GlassSurface
+          className={`alert-rail${alertsOpen ? "" : " is-collapsed"}`}
+          width={alertsOpen ? "20%" : "auto"}
+          height={alertsOpen ? "calc(100% - 2rem)" : "auto"}
+          borderRadius={18}
+          backgroundOpacity={0.28}
+          saturation={1.2}
+          blur={16}
+          refraction={false}
+          mixBlendMode="normal"
+        >
+          <div className="alert-rail-head">
+            <h2 id="alerts-heading">
+              Alerts
+              {incidents.length > 0 ? ` (${incidents.length})` : ""}
+            </h2>
+            <button
+              type="button"
+              className="alert-toggle"
+              aria-expanded={alertsOpen}
+              aria-controls="alerts-panel"
+              onClick={() => setAlertsOpen((open) => !open)}
+            >
+              {alertsOpen ? "Hide" : "Show"}
+            </button>
+          </div>
+          {alertsOpen && (
+            <div id="alerts-panel" role="region" aria-labelledby="alerts-heading">
+              {selected ? (
+                <div key={selected.id} className="alert-detail">
+                  <button type="button" className="back" onClick={() => setSelectedId(null)}>
+                    All alerts
+                  </button>
+                  <IncidentDetail token={token} incident={selected} event={event} />
+                  <EventMapPanel
+                    token={token}
+                    event={event}
+                    incidents={incidents}
+                    selectedId={selected.id}
+                    onSelect={setSelectedId}
+                  />
+                  <DecisionControls token={token} incidentId={selected.id} onDone={refresh} />
+                </div>
+              ) : (
+                <IncidentList
+                  incidents={incidents}
+                  zones={event?.zones ?? []}
+                  selectedId={null}
+                  onSelect={setSelectedId}
+                />
+              )}
+            </div>
           )}
-          <EventMapPanel
-            token={token}
-            event={event}
-            incidents={incidents}
-            selectedId={selected?.id ?? null}
-            onSelect={setSelectedId}
-          />
-        </div>
+        </GlassSurface>
       </div>
     </main>
   );
