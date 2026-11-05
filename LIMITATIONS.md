@@ -31,7 +31,7 @@ This file tracks deliberate simplifications and open gaps for Demo 1. See #15.
 - The site map is the reference hover frame a supervisor uploaded per video session (`eval/tools/define_site_map.py`), with the monitored-area border drawn by hand, or a sample SVG in `frontend/public/maps/` when none was uploaded. It is a fixed picture: it does not show where the drone is, and `map_point` dots only stay right while the camera is near the pose used for the 4-point alignment.
 - The border and the GPS/altitude read from the DJI SRT are stored as given. The SRT does not change the border, and the border is in image fractions, not ground coordinates. The SRT from our drones has no gimbal angles, so a ground outline can't be computed from it.
 - `--identity-alignment` assumes the live stream starts from the same view as the reference frame. If it doesn't, alert dots land in the wrong place until the alignment is redone.
-- The worker can send `map_point`, but the API doesn't store it on incidents yet, so real alerts show no dots.
+- Real alerts need a worker-sent `map_point` (and session alignment) for map dots; without it the dashboard falls back to the zone pin.
 - The dashboard signs in via `POST /v1/auth/login` (Supabase-backed proxy); the UI stores the token in session storage and does not refresh it automatically.
 - The alert feed polls every 1.5 s instead of pushing updates.
 

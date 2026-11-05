@@ -18,7 +18,7 @@ services:
   storage:
     image: chrislusf/seaweedfs:3.80
     # Small volumes: the default preallocates 1 GB each.
-    command: server -s3 -dir=/data -volume.max=5 -master.volumeSizeLimitMB=64
+    command: server -s3 -dir=/data -volume.max=30 -master.volumeSizeLimitMB=64
     ports: ["8333:8333"]
     volumes: [storage-data:/data]
 
@@ -49,6 +49,7 @@ services:
         # Browser calls the API on the host, not the compose network.
         VITE_API_URL: http://localhost:8000
     ports: ["5173:80"]
+    volumes: [./data/footage:/footage:ro]
     depends_on:
       backend: { condition: service_started }
 
