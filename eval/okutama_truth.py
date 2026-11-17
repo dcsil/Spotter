@@ -121,13 +121,6 @@ def count_close(truth: Truth, t: float, counted: int) -> bool:
     return abs(counted - len(truth.at(t))) <= 1
 
 
-if __name__ == "__main__":
-    for c in CLIPS:
-        tr = Truth(c)
-        per_frame = [len(v) for v in tr.frames.values()]
-        print(c, f"{len(tr.entries)} entries, {min(per_frame)}-{max(per_frame)} people on a frame")
-
-
 def report(name: str, rows: dict[str, dict], counts: tuple[int, int]) -> None:
     """One line per clip, then the totals every product is compared on."""
     for clip, r in rows.items():
@@ -141,3 +134,10 @@ def report(name: str, rows: dict[str, dict], counts: tuple[int, int]) -> None:
     if delays:
         print(f"delay from stepping in to the alert: median {delays[len(delays) // 2]:.2f} s, worst {delays[-1]:.2f} s")
     print(f"people count within one of the labels on {counts[0]}/{counts[1]} = {counts[0] / counts[1]:.0%} of frames")
+
+
+if __name__ == "__main__":
+    for c in CLIPS:
+        tr = Truth(c)
+        per_frame = [len(v) for v in tr.frames.values()]
+        print(c, f"{len(tr.entries)} entries, {min(per_frame)}-{max(per_frame)} people on a frame")
