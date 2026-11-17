@@ -82,6 +82,6 @@ Run on 2026-11-16. Each clip is sent in the request and Google returns every per
 
 ### What this shows
 
-- From straight above, Google does not see people at all. The same code found people on every angled clip, so this is the model and not the test.
+- From straight above, Google does not see people. The same code found people on every angled clip, so this is the model and not the test.
 - On the angled view it catches the same 78% of entries as Spotter and raises fewer alerts that match nothing (8 of 37 against 12 to 15 of 44 to 50).
 - It is not live. An entry 5 s into a 30 s clip is reported after the clip has ended and been processed, so the real wait is the rest of the clip plus 35 to 61 s.
