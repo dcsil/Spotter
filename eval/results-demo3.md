@@ -55,3 +55,33 @@ MacBook (Apple M-series, `mps`). Each clip is played at real speed and the worke
 - The 78% from Demo 2 is the detector on its own. The product counts tracked people, which is a little lower again. We have not yet scored the tracked count on the 450 held-out frames.
 - Test B: it catches about 4 in 5 entries within a third of a second, but more than a quarter of its alerts match no entry, and it sees far fewer people than are in the frame.
 - Setting up a zone needs a developer.
+
+## Google Cloud Video Intelligence (person detection)
+
+Run on 2026-11-16. Each clip is sent in the request and Google returns every person it tracked, with boxes over time (about 10 a second). It has no zones or alerts, so the zone rule is ours, applied to its boxes: for test A a sum of the boxes in the zone, for test B the worker's own rule (feet in the zone on 3 results in a row).
+
+| Test A (`google_counts.py`) | Result |
+|---|---|
+| Time to an over-capacity result | None. It reported 0 people on the clip, so the zone never reads as over capacity |
+| Count accuracy, 450 held-out frames | **0%** (0 of 450). No people reported on any of the 15 clips |
+| Wait for results | 11 to 23 s for a 12 s held-out clip, 40 s for the 12 s test clip |
+
+| Test B (`google_breach.py`) | Result |
+|---|---|
+| Entries caught | 25 of 32 (78%) |
+| Alerts that match no entry | 8 of 37 |
+| Stepping in to the alert, in clip time | median 0.27 s, worst 5.27 s |
+| Wait for results | 35 to 61 s after sending a 28 to 75 s clip. Nothing is shown until the whole clip is done |
+| People count within one of the labels | 24% of results |
+
+| Both tests | Result |
+|---|---|
+| Live feed | Not for person detection. Its streaming mode covers labels, shots, explicit content and object tracking only |
+| Setup steps for a zone | A cloud project, a billing account, the API switched on, and code to send the clip and apply a zone to the boxes. No screen for zones |
+| Cost | Free for the first 1,000 minutes a month, then $0.10 a minute, each clip rounded up to a full minute. We used 23 minutes |
+
+### What this shows
+
+- From straight above, Google does not see people. The same code found people on every angled clip, so this is the model and not the test.
+- On the angled view it catches the same 78% of entries as Spotter and raises fewer alerts that match nothing (8 of 37 against 12 to 15 of 44 to 50).
+- It is not live. An entry 5 s into a 30 s clip is reported after the clip has ended and been processed, so the real wait is the rest of the clip plus 35 to 61 s.
