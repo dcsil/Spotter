@@ -85,3 +85,44 @@ Run on 2026-11-16. Each clip is sent in the request and Google returns every per
 - From straight above, Google does not see people. The same code found people on every angled clip, so this is the model and not the test.
 - On the angled view it catches the same 78% of entries as Spotter and raises fewer alerts that match nothing (8 of 37 against 12 to 15 of 44 to 50).
 - It is not live. An entry 5 s into a 30 s clip is reported after the clip has ended and been processed, so the real wait is the rest of the clip plus 35 to 61 s.
+
+## Spotter after the Demo 3 change
+
+Run on 2026-11-18, same laptop, clips, zone, labels and matching as the baseline. Two changes to the breach alert ([#53](https://github.com/dcsil/Spotter/issues/53)):
+
+- **A person must be in the zone for 0.4 s before the alert.** Before, 3 frames in a row (about 0.1 s) was enough. A frame or two where the tracker drops the person does not restart the 0.4 s.
+- **Frames go to the model at 1280 px instead of 960 px.** Same model (`yolo11n.pt`).
+
+| Test B (`spotter_breach.py`, 3 runs) | Baseline | After | Google |
+|---|---|---|---|
+| Entries caught | 25, 25, 25 of 32 | 26, 25, 26 of 32 | 25 of 32 |
+| Alerts that match no entry | 13 of 47, 15 of 50, 12 of 44 (median 28%) | 8 of 45, 7 of 44, 8 of 43 (median 18%) | 8 of 37 (22%) |
+| Stepping in to the alert, median | 0.27 s, 0.29 s, 0.29 s | 0.58 s, 0.63 s, 0.54 s | 0.27 s in clip time, shown 35 to 61 s after the clip is sent |
+| Stepping in to the alert, worst | 5.27 s to 5.68 s | 5.62 s to 5.74 s | 5.27 s |
+| People count within one of the labels | 31% to 32% of frames | 37% to 39% | 24% |
+| Speed with tracking | 27 to 30 frames per second | 16 to 24 | Not live |
+
+Test A is untouched by the change and was run again to check: the crowding alert fired in all 3 runs, at 4.96 s, 4.26 s and 5.62 s.
+
+### Why these two changes
+
+We logged every alert that matched no entry on one baseline run (12 of them). Most were real people whose feet crossed the edge of the zone for under a second, and 3 were low-confidence detections with no person there. A short hold removes the first kind.
+
+To choose the settings we recorded the tracker's live output once per setup and replayed different rules on the same tracks:
+
+| Setup (one recording each) | Entries caught | Alerts that match no entry | Median delay |
+|---|---|---|---|
+| 960 px, 3 frames (baseline rule) | 24 to 25 of 32 | 20% to 27% | 0.28 to 0.34 s |
+| 960 px, 0.4 s hold | 23 to 24 of 32 | 16% to 18% | 0.59 to 0.69 s |
+| 960 px, 0.7 s hold | 19 to 22 of 32 | 4% to 7% | 0.94 to 0.97 s |
+| 1280 px, 0.4 s hold (chosen) | 26 of 32 | 16% | 0.62 s |
+| Larger model (`yolo11s.pt`) at 960 px, 0.4 s hold | 26 of 32 | 24% | 0.69 s |
+
+- The hold alone cuts the unmatched alerts but loses one or two real entries. A longer hold loses more.
+- The larger picture wins those entries back. The larger model also does, but it raises more unmatched alerts and is slower.
+
+### What it cost
+
+- Each alert comes about 0.3 s later.
+- The breach worker processes 16 to 24 frames per second instead of every frame of a 30 frames per second clip.
+- 6 or 7 of the 32 entries are still missed, the same as before.
