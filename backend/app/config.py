@@ -26,6 +26,12 @@ class Settings(BaseSettings):
     supabase_publishable_key: SecretStr | None = None
     supabase_jwks_url: str | None = None
     worker_api_key: SecretStr | None = None
+    # Drone adapters fly drones, so they get their own key instead of the worker's.
+    drone_agent_key: SecretStr | None = None
+    # Media gateway (MediaMTX) as the adapter's drone and the workers reach it: video is published by WHIP
+    # to {media_whip_url}/{stream_path}/whip and read back at {media_rtsp_url}/{stream_path}.
+    media_whip_url: str = "http://localhost:8889"
+    media_rtsp_url: str = "rtsp://localhost:8554"
     cors_origins: list[str] = ["http://localhost:5173"]
 
     @field_validator("database_url", "direct_url", mode="before")

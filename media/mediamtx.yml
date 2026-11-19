@@ -1,6 +1,13 @@
 rtmp: no
 hls: no
-webrtc: no
 srt: no
+# WebRTC is for drones: the drone adapter's WildBridge app publishes to http://<host>:8889/<path>/whip, and the
+# worker reads the same path back over RTSP. Media goes over UDP 8189; a phone on the LAN must reach both ports.
+webrtc: yes
+webrtcAddress: :8889
+webrtcLocalUDPAddress: :8189
+# Docker hides the host's LAN address from MediaMTX, so offer it to the phone explicitly:
+# MEDIAMTX_HOST_IP in .env (the laptop's Wi-Fi IP, e.g. 192.168.1.20).
+webrtcAdditionalHosts: []
 paths:
   all_others:

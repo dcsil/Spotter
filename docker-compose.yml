@@ -56,7 +56,10 @@ services:
   mediamtx:
     image: bluenviron/mediamtx:1.9.3
     volumes: [./media/mediamtx.yml:/mediamtx.yml:ro]
-    ports: ["8554:8554"]
+    environment:
+      MTX_WEBRTCADDITIONALHOSTS: ${MEDIAMTX_HOST_IP:-}
+    # RTSP for workers; WHIP (HTTP) and WebRTC media (UDP) for drones.
+    ports: ["8554:8554", "8889:8889", "8189:8189/udp"]
 
   # Loops a drone clip as a live stream. A real drone replaces this service.
   replay:

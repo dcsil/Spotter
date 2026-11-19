@@ -103,6 +103,14 @@ def require_worker(x_worker_key: Annotated[str | None, Header()] = None) -> None
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Invalid worker key")
 
 
+def require_drone_agent(x_agent_key: Annotated[str | None, Header()] = None) -> None:
+    expected = _secret(get_settings().drone_agent_key)
+    if x_agent_key is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Missing drone agent key")
+    if expected is None or not _matches(x_agent_key, expected):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Invalid drone agent key")
+
+
 @router.post("/login", response_model=TokenResponse)
 def login(body: LoginRequest) -> TokenResponse:
     issuer = _issuer()

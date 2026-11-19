@@ -6,6 +6,7 @@ from typing import Annotated, Self
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.events.models import ZoneType
+from app.fleet.tasks import Pose
 
 Id = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")]
 Fraction = Annotated[float, Field(ge=0, le=1)]
@@ -81,15 +82,30 @@ class ZoneConfig(_Strict):
         return self
 
 
+class StationConfig(Pose):
+    """A place at the venue a drone can be sent to watch from (altitude above the takeoff point)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    id: Id
+    name: str = Field(min_length=1, max_length=200)
+
+
 class SeedConfig(_Strict):
     event: EventConfig
     drones: list[DroneConfig] = Field(min_length=1)
     video_sessions: list[VideoSessionConfig] = Field(min_length=1)
     zones: list[ZoneConfig] = Field(min_length=1)
+    stations: list[StationConfig] = []
 
     @model_validator(mode="after")
     def references_resolve(self) -> Self:
-        for kind, items in (("drone", self.drones), ("video session", self.video_sessions), ("zone", self.zones)):
+        for kind, items in (
+            ("drone", self.drones),
+            ("video session", self.video_sessions),
+            ("zone", self.zones),
+            ("station", self.stations),
+        ):
             ids = [i.id for i in items]
             if dupes := {i for i in ids if ids.count(i) > 1}:
                 raise ValueError(f"duplicate {kind} ids: {sorted(dupes)}")

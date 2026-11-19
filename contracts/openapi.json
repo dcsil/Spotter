@@ -732,6 +732,548 @@
         }
       }
     },
+    "/v1/events/{event_id}/stations": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "List Stations",
+        "operationId": "list_stations_v1_events__event_id__stations_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StationOut"
+                  },
+                  "title": "Response List Stations V1 Events  Event Id  Stations Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/events/{event_id}/stations/{station_id}": {
+      "put": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Put Station",
+        "description": "Create or move a station. Tasks already made from it keep the pose they were given.",
+        "operationId": "put_station_v1_events__event_id__stations__station_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Event Id"
+            }
+          },
+          {
+            "name": "station_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Station Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StationIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StationOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/drones": {
+      "get": {
+        "tags": [
+          "drones"
+        ],
+        "summary": "List Drones",
+        "operationId": "list_drones_v1_drones_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DroneOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Drones V1 Drones Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/drones/{drone_id}/tasks": {
+      "get": {
+        "tags": [
+          "drones"
+        ],
+        "summary": "List Tasks",
+        "operationId": "list_tasks_v1_drones__drone_id__tasks_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "drone_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Drone Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TaskOut"
+                  },
+                  "title": "Response List Tasks V1 Drones  Drone Id  Tasks Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "drones"
+        ],
+        "summary": "Create Task",
+        "operationId": "create_task_v1_drones__drone_id__tasks_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "drone_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Drone Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/drones/{drone_id}/tasks/{task_id}/cancel": {
+      "post": {
+        "tags": [
+          "drones"
+        ],
+        "summary": "Cancel Task",
+        "description": "The adapter stops the drone where it is and hands it back to the pilot.",
+        "operationId": "cancel_task_v1_drones__drone_id__tasks__task_id__cancel_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "drone_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Drone Id"
+            }
+          },
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent/drones/{drone_id}": {
+      "put": {
+        "tags": [
+          "drone-agent"
+        ],
+        "summary": "Register",
+        "operationId": "register_v1_agent_drones__drone_id__put",
+        "parameters": [
+          {
+            "name": "drone_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Drone Id"
+            }
+          },
+          {
+            "name": "x-agent-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Agent-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Registration"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent/drones/{drone_id}/heartbeat": {
+      "post": {
+        "tags": [
+          "drone-agent"
+        ],
+        "summary": "Heartbeat",
+        "operationId": "heartbeat_v1_agent_drones__drone_id__heartbeat_post",
+        "parameters": [
+          {
+            "name": "drone_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Drone Id"
+            }
+          },
+          {
+            "name": "x-agent-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Agent-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HeartbeatIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HeartbeatOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent/drones/{drone_id}/tasks/{task_id}/status": {
+      "put": {
+        "tags": [
+          "drone-agent"
+        ],
+        "summary": "Report Status",
+        "operationId": "report_status_v1_agent_drones__drone_id__tasks__task_id__status_put",
+        "parameters": [
+          {
+            "name": "drone_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "title": "Drone Id"
+            }
+          },
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Task Id"
+            }
+          },
+          {
+            "name": "x-agent-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Agent-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskStatusIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -874,6 +1416,89 @@
         "type": "object",
         "title": "DismissRequest"
       },
+      "DroneOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "adapter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adapter"
+          },
+          "online": {
+            "type": "boolean",
+            "title": "Online"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "telemetry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Telemetry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The open task: pending, accepted or arrived"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "model",
+          "adapter",
+          "online",
+          "last_seen_at",
+          "telemetry",
+          "task"
+        ],
+        "title": "DroneOut"
+      },
       "EventOut": {
         "properties": {
           "id": {
@@ -932,6 +1557,46 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "HeartbeatIn": {
+        "properties": {
+          "telemetry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Telemetry"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the adapter can't reach the drone"
+          }
+        },
+        "type": "object",
+        "required": [
+          "telemetry"
+        ],
+        "title": "HeartbeatIn"
+      },
+      "HeartbeatOut": {
+        "properties": {
+          "task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the drone should be doing; null means hold and leave it to the pilot"
+          }
+        },
+        "type": "object",
+        "required": [
+          "task"
+        ],
+        "title": "HeartbeatOut"
       },
       "IncidentOut": {
         "properties": {
@@ -1175,6 +1840,117 @@
         "title": "MapAlignmentIn",
         "description": "4 landmarks seen in both the video frame and the site map image (all fractions 0..1)."
       },
+      "Pose": {
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude"
+          },
+          "altitude_m": {
+            "type": "number",
+            "maximum": 120.0,
+            "minimum": 2.0,
+            "title": "Altitude M"
+          },
+          "heading_deg": {
+            "type": "number",
+            "exclusiveMaximum": 360.0,
+            "minimum": 0.0,
+            "title": "Heading Deg",
+            "description": "0 north, 90 east"
+          },
+          "gimbal_pitch_deg": {
+            "type": "number",
+            "maximum": 0.0,
+            "minimum": -90.0,
+            "title": "Gimbal Pitch Deg",
+            "description": "0 level, -90 down"
+          }
+        },
+        "type": "object",
+        "required": [
+          "latitude",
+          "longitude",
+          "altitude_m",
+          "heading_deg",
+          "gimbal_pitch_deg"
+        ],
+        "title": "Pose",
+        "description": "Where to watch from. Altitude is metres above the takeoff point, as DJI flies it."
+      },
+      "RegisterIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "adapter": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Adapter",
+            "description": "e.g. \"wildbridge\""
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "adapter"
+        ],
+        "title": "RegisterIn"
+      },
+      "Registration": {
+        "properties": {
+          "drone_id": {
+            "type": "string",
+            "title": "Drone Id"
+          },
+          "video": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VideoTarget"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null until the drone has a video session"
+          },
+          "heartbeat_interval_s": {
+            "type": "number",
+            "title": "Heartbeat Interval S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "drone_id",
+          "video",
+          "heartbeat_interval_s"
+        ],
+        "title": "Registration"
+      },
       "SiteMapOut": {
         "properties": {
           "boundary": {
@@ -1210,6 +1986,120 @@
         "title": "StaticSiteMapOut",
         "description": "Fallback before a site map is uploaded: a static image bundled with the dashboard."
       },
+      "StationIn": {
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude"
+          },
+          "altitude_m": {
+            "type": "number",
+            "maximum": 120.0,
+            "minimum": 2.0,
+            "title": "Altitude M"
+          },
+          "heading_deg": {
+            "type": "number",
+            "exclusiveMaximum": 360.0,
+            "minimum": 0.0,
+            "title": "Heading Deg",
+            "description": "0 north, 90 east"
+          },
+          "gimbal_pitch_deg": {
+            "type": "number",
+            "maximum": 0.0,
+            "minimum": -90.0,
+            "title": "Gimbal Pitch Deg",
+            "description": "0 level, -90 down"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "latitude",
+          "longitude",
+          "altitude_m",
+          "heading_deg",
+          "gimbal_pitch_deg",
+          "name"
+        ],
+        "title": "StationIn"
+      },
+      "StationOut": {
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude"
+          },
+          "altitude_m": {
+            "type": "number",
+            "maximum": 120.0,
+            "minimum": 2.0,
+            "title": "Altitude M"
+          },
+          "heading_deg": {
+            "type": "number",
+            "exclusiveMaximum": 360.0,
+            "minimum": 0.0,
+            "title": "Heading Deg",
+            "description": "0 north, 90 east"
+          },
+          "gimbal_pitch_deg": {
+            "type": "number",
+            "maximum": 0.0,
+            "minimum": -90.0,
+            "title": "Gimbal Pitch Deg",
+            "description": "0 level, -90 down"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "latitude",
+          "longitude",
+          "altitude_m",
+          "heading_deg",
+          "gimbal_pitch_deg",
+          "name",
+          "id",
+          "event_id"
+        ],
+        "title": "StationOut"
+      },
       "Supervisor": {
         "properties": {
           "id": {
@@ -1232,6 +2122,322 @@
           "name"
         ],
         "title": "Supervisor"
+      },
+      "TaskIn": {
+        "properties": {
+          "station_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Station Id"
+          },
+          "pose": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Pose"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "TaskIn",
+        "description": "Send the drone to a saved station, or to a pose given here. Exactly one of the two."
+      },
+      "TaskOut": {
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude"
+          },
+          "altitude_m": {
+            "type": "number",
+            "maximum": 120.0,
+            "minimum": 2.0,
+            "title": "Altitude M"
+          },
+          "heading_deg": {
+            "type": "number",
+            "exclusiveMaximum": 360.0,
+            "minimum": 0.0,
+            "title": "Heading Deg",
+            "description": "0 north, 90 east"
+          },
+          "gimbal_pitch_deg": {
+            "type": "number",
+            "maximum": 0.0,
+            "minimum": -90.0,
+            "title": "Gimbal Pitch Deg",
+            "description": "0 level, -90 down"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "drone_id": {
+            "type": "string",
+            "title": "Drone Id"
+          },
+          "station_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Station Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TaskStatus"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "created_by": {
+            "type": "string",
+            "title": "Created By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "latitude",
+          "longitude",
+          "altitude_m",
+          "heading_deg",
+          "gimbal_pitch_deg",
+          "id",
+          "drone_id",
+          "station_id",
+          "status",
+          "detail",
+          "created_by",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "TaskOut"
+      },
+      "TaskStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "accepted",
+          "arrived",
+          "failed",
+          "rejected",
+          "cancelled"
+        ],
+        "title": "TaskStatus"
+      },
+      "TaskStatusIn": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/TaskStatus"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "TaskStatusIn"
+      },
+      "Telemetry": {
+        "properties": {
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 90.0,
+                "minimum": -90.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 180.0,
+                "minimum": -180.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "altitude_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altitude M"
+          },
+          "heading_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading Deg"
+          },
+          "gimbal_pitch_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gimbal Pitch Deg"
+          },
+          "gimbal_yaw_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gimbal Yaw Deg"
+          },
+          "battery_percent": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Battery Percent"
+          },
+          "satellites": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Satellites"
+          },
+          "manual_override": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manual Override"
+          },
+          "flight_mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flight Mode"
+          },
+          "home_latitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 90.0,
+                "minimum": -90.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Latitude"
+          },
+          "home_longitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 180.0,
+                "minimum": -180.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Longitude"
+          }
+        },
+        "type": "object",
+        "title": "Telemetry",
+        "description": "What the adapter reads from the drone. Every field is optional: adapters report what their drone has."
       },
       "TokenResponse": {
         "properties": {
@@ -1332,6 +2538,36 @@
           "stream_path"
         ],
         "title": "VideoSessionOut"
+      },
+      "VideoTarget": {
+        "properties": {
+          "video_session_id": {
+            "type": "string",
+            "title": "Video Session Id"
+          },
+          "stream_path": {
+            "type": "string",
+            "title": "Stream Path"
+          },
+          "whip_url": {
+            "type": "string",
+            "title": "Whip Url",
+            "description": "Publish the drone's video here (WebRTC WHIP)"
+          },
+          "rtsp_url": {
+            "type": "string",
+            "title": "Rtsp Url",
+            "description": "Where the ML worker reads it back"
+          }
+        },
+        "type": "object",
+        "required": [
+          "video_session_id",
+          "stream_path",
+          "whip_url",
+          "rtsp_url"
+        ],
+        "title": "VideoTarget"
       },
       "WatchedZone": {
         "properties": {
