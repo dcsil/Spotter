@@ -85,3 +85,34 @@ Run on 2026-11-16. Each clip is sent in the request and Google returns every per
 - From straight above, Google does not see people. The same code found people on every angled clip, so this is the model and not the test.
 - On the angled view it catches the same 78% of entries as Spotter and raises fewer alerts that match nothing (8 of 37 against 12 to 15 of 44 to 50).
 - It is not live. An entry 5 s into a 30 s clip is reported after the clip has ended and been processed, so the real wait is the rest of the clip plus 35 to 61 s.
+
+## Roboflow (stock COCO model, `coco/50`)
+
+Run on 2026-11-18. The model is the public COCO detector from Roboflow Universe, called through the hosted API with no training of ours, and only its `person` boxes count. It gives boxes for one image at a time and has no zones, tracking or alerts, so those are ours: for test A a count of the boxes, for test B about 10 frames a second go to Roboflow, ByteTrack joins the boxes into tracks, and the worker's own rule raises the alert (feet in the zone on 3 results in a row). The Okutama clips used here are our 848x480 copies.
+
+| Test A (`roboflow_counts.py`) | Result |
+|---|---|
+| Time to an over-capacity result | None. It reported no people in the zone on all 60 frames sent (every 5th frame of the 12 s test clip, `roboflow_zone_workflow.py`), so the zone never reads as over capacity |
+| Time to a zone count | 6.9 s from the first frame sent to the first count, most of it the first call. Each frame after that took about 0.25 s |
+| Count accuracy, 450 held-out frames | **0%** (0 of 450). On the first frame of each clip it found 0 to 6 people where the labels have 35 to 417, and on the two frames we inspected it reported cars and a truck |
+| Wait for results | About 0.1 s per image, 49 s for the 450 frames |
+
+| Test B (`roboflow_breach.py`) | Result |
+|---|---|
+| Entries caught | 27 of 32 (84%) |
+| Alerts that match no entry | 10 of 51 |
+| Stepping in to the alert, in clip time | median 0.50 s, worst 1.00 s (results arrive about every 0.1 s and the rule needs 3) |
+| Wait for results | 0.08 s median per image, 0.31 s worst. Nothing waits for the clip to end |
+| People count within one of the labels | 46% of results |
+
+| Both tests | Result |
+|---|---|
+| Live feed | Yes. Roboflow runs models on streams, billed by the hour |
+| Setup steps for a zone | An account, the private API key, a model picked on Universe, then a Workflow of five blocks (detection, tracker, Time in Zone with the zone drawn as pixel points, a count, a capacity check) and code to send each frame with its video details. We built it through the API, not the Workflows screen, so no editor time is given |
+| Cost | The free tier gives 10 credits a month. We sent about 2,730 images, the Workflow frames included; the cheapest listed rate is 0.000125 credits an image, about 0.3 credits for this run, and a large model costs more per image |
+
+### What this shows
+
+- From straight above, this model does not see people either. It labels some of the market as cars and trucks, so Test A fails for the same reason it fails on Google: the model, not the test.
+- On the angled view it catches more entries than Spotter and Google (27 of 32 against 24 to 25) and its alerts are late by about half a second, but it raises fewer alerts that match nothing than Spotter (10 of 51 against 11 to 15 of 44 to 50).
+- It works on a live feed and answers each image in under a second, which Google cannot do. Turning it into a zone alert still needs a developer.
