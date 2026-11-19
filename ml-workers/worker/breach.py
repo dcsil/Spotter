@@ -46,26 +46,34 @@ class Breach:
 class BreachRule:
     zones: list[Zone]
     required_frames: int = 3
+    # Someone clipping the edge of a zone is inside for a fraction of a second; an entry lasts longer.
+    hold_s: float = 0.4
+    # The tracker drops a person for a frame or two now and then; that should not restart the hold.
+    gap_s: float = 0.2
     # Shorter than the API's 60 s fold window, so a person who stays in the zone stays one incident.
     cooldown_s: float = 30.0
-    _streak: dict[tuple[str, int], int] = field(default_factory=dict, init=False)
+    _since: dict[tuple[str, int], float] = field(default_factory=dict, init=False)
+    _last_seen: dict[tuple[str, int], float] = field(default_factory=dict, init=False)
+    _frames: dict[tuple[str, int], int] = field(default_factory=dict, init=False)
     _last_alert: dict[tuple[str, int], float] = field(default_factory=dict, init=False)
 
     def update(self, tracks: Sequence[Track], width: int, height: int, now: float) -> list[Breach]:
         breaches: list[Breach] = []
-        seen: set[tuple[str, int]] = set()
+        for key in [k for k, t in self._last_seen.items() if now - t > self.gap_s]:
+            del self._since[key], self._last_seen[key], self._frames[key]
         for track in tracks:
             feet = track.feet(width, height)
             for zone in self.zones:
                 if not point_in_polygon(feet, zone.polygon):
                     continue
                 key = (zone.id, track.id)
-                seen.add(key)
-                self._streak[key] = self._streak.get(key, 0) + 1
+                self._since.setdefault(key, now)
+                self._last_seen[key] = now
+                self._frames[key] = self._frames.get(key, 0) + 1
                 last = self._last_alert.get(key)
-                if self._streak[key] >= self.required_frames and (last is None or now - last >= self.cooldown_s):
+                held = self._frames[key] >= self.required_frames and now - self._since[key] >= self.hold_s
+                if held and (last is None or now - last >= self.cooldown_s):
                     self._last_alert[key] = now
                     breaches.append(Breach(zone, track))
-        self._streak = {k: v for k, v in self._streak.items() if k in seen}
         self._last_alert = {k: t for k, t in self._last_alert.items() if now - t < self.cooldown_s}
         return breaches

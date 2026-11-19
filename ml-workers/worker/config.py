@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     frame_stride: PositiveInt = 3
     # yolo11n.pt for side-on views; the DroneCrowd fine-tune for straight-down crowds.
     model_path: str = "yolo11n.pt"
-    imgsz: PositiveInt = 960
+    imgsz: PositiveInt = 1280
     alert_log: str = ""
     # Eval only: worker/zones/<clip>.json, time-segmented pixel zones that replace the API polygons.
     zones_file: str = ""

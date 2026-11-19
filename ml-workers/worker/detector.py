@@ -18,7 +18,7 @@ def model_version(model_path: str) -> str:
 
 
 class PersonTracker:
-    def __init__(self, device: str, model_path: str = "yolo11n.pt", imgsz: int = 960) -> None:
+    def __init__(self, device: str, model_path: str = "yolo11n.pt", imgsz: int = 1280) -> None:
         self.model = YOLO(model_path)
         self.device = device
         self.imgsz = imgsz
