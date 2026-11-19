@@ -121,6 +121,10 @@ To choose the settings we recorded the tracker's live output once per setup and 
 - The hold alone cuts the unmatched alerts but loses one or two real entries. A longer hold loses more.
 - The larger picture wins those entries back. The larger model also does, but it raises more unmatched alerts and is slower.
 
+### The same hold on Google's boxes
+
+Google has no alert rule, so its 22% comes from our baseline rule applied to its boxes. With the 0.4 s hold applied to the same saved boxes it scores 7 of 37 (19%), still 25 of 32 caught, median 0.47 s in clip time. So with the same rule on both, Spotter (16% to 19%) and Google (19%) are level on unmatched alerts, and Spotter is the one that is live.
+
 ### What it cost
 
 - Each alert comes about 0.3 s later.
