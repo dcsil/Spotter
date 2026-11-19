@@ -22,42 +22,65 @@ def test_point_in_polygon():
 
 def test_feet_not_head_decide_membership():
     # Head inside the zone, feet outside.
-    rule = BreachRule([Zone("z", [[0, 0], [1, 0], [1, 0.5], [0, 0.5]])], required_frames=1)
+    rule = BreachRule([Zone("z", [[0, 0], [1, 0], [1, 0.5], [0, 0.5]])], required_frames=1, hold_s=0)
     assert rule.update([Track(1, (10, 10, 20, 90), 0.9)], 100, 100, 0) == []
 
 
 def test_feet_on_bottom_edge_are_inside_zone_reaching_edge():
     bottom_half = Zone("z", [[0, 0.5], [1, 0.5], [1, 1], [0, 1]])
-    rule = BreachRule([bottom_half], required_frames=1)
+    rule = BreachRule([bottom_half], required_frames=1, hold_s=0)
     # Box clipped to the frame: y2 == height.
     assert len(rule.update([Track(1, (40, 60, 60, 100), 0.9)], 100, 100, 0)) == 1
 
 
-def test_needs_consecutive_frames():
-    rule = BreachRule([LEFT_HALF], required_frames=3)
+def test_needs_several_frames():
+    rule = BreachRule([LEFT_HALF], required_frames=3, hold_s=0)
     assert rule.update([inside()], 100, 100, 0) == []
-    assert rule.update([inside()], 100, 100, 1) == []
-    [breach] = rule.update([inside()], 100, 100, 2)
+    assert rule.update([inside()], 100, 100, 0.1) == []
+    [breach] = rule.update([inside()], 100, 100, 0.2)
     assert breach.zone == LEFT_HALF and breach.track.id == 1
 
 
-def test_leaving_resets_streak():
-    rule = BreachRule([LEFT_HALF], required_frames=3)
-    rule.update([inside()], 100, 100, 0)
-    rule.update([inside()], 100, 100, 1)
-    rule.update([outside()], 100, 100, 2)
-    assert rule.update([inside()], 100, 100, 3) == []
+def test_needs_the_hold_time():
+    rule = BreachRule([LEFT_HALF], hold_s=0.4)
+    for now in (0, 0.1, 0.2, 0.3):
+        assert rule.update([inside()], 100, 100, now) == []
+    assert len(rule.update([inside()], 100, 100, 0.4)) == 1
+
+
+def test_clipping_the_edge_does_not_alert():
+    rule = BreachRule([LEFT_HALF], hold_s=0.4)
+    for now in (0, 0.1, 0.2):
+        rule.update([inside()], 100, 100, now)
+    for now in (0.3, 0.4, 0.5, 0.6):
+        assert rule.update([outside()], 100, 100, now) == []
+
+
+def test_a_dropped_frame_keeps_the_hold():
+    rule = BreachRule([LEFT_HALF], hold_s=0.4, gap_s=0.2)
+    for now in (0, 0.1, 0.2):
+        rule.update([inside()], 100, 100, now)
+    rule.update([], 100, 100, 0.3)
+    assert len(rule.update([inside()], 100, 100, 0.4)) == 1
+
+
+def test_leaving_restarts_the_hold():
+    rule = BreachRule([LEFT_HALF], hold_s=0.4, gap_s=0.2)
+    for now in (0, 0.1, 0.2):
+        rule.update([inside()], 100, 100, now)
+    rule.update([outside()], 100, 100, 0.5)
+    assert rule.update([inside()], 100, 100, 0.6) == []
 
 
 def test_one_alert_per_track_until_cooldown():
-    rule = BreachRule([LEFT_HALF], required_frames=1, cooldown_s=60)
+    rule = BreachRule([LEFT_HALF], required_frames=1, hold_s=0, cooldown_s=60)
     assert len(rule.update([inside()], 100, 100, 0)) == 1
     assert rule.update([inside()], 100, 100, 10) == []
     assert len(rule.update([inside()], 100, 100, 61)) == 1
 
 
 def test_tracks_are_independent():
-    rule = BreachRule([LEFT_HALF], required_frames=1)
+    rule = BreachRule([LEFT_HALF], required_frames=1, hold_s=0)
     assert {b.track.id for b in rule.update([inside(1), inside(2), outside(3)], 100, 100, 0)} == {1, 2}
 
 

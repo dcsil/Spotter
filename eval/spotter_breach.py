@@ -47,7 +47,7 @@ def run(clip: str, model: str, imgsz: int, device: str):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="yolo11n.pt")
-    ap.add_argument("--imgsz", type=int, default=960)
+    ap.add_argument("--imgsz", type=int, default=1280)
     ap.add_argument("--device", default="mps")
     a = ap.parse_args()
     rows, close, processed, speeds = {}, 0, 0, []
