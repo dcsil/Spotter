@@ -54,3 +54,17 @@ This file tracks deliberate simplifications and open gaps for Demo 1. See #15.
 - The eval event stores only the first zone segment as its API polygon (snapshot outline and pin). Detection uses the time-segmented `worker/zones/*.json` through `ZONES_FILE`, which is eval-only and file-only.
 - Eval runs write real incidents and snapshots to the deployed database under `evt_eval_demo1`. The dashboard filters by `event_id` so they stay out of the supervisor feed, but nothing deletes them automatically.
 - The eval needs `uv`, `ffprobe`, the gitignored clips in `data/footage/` and the deployed `CORE_API_URL`, `WORKER_API_KEY` and `DATABASE_URL`; it is not run in CI.
+
+## Drone adapter (`drone-adapter/`)
+
+- Only run against the WildBridge simulator: no real drone has been flown by it, and WebRTC video from a real phone into MediaMTX is untested (only that MediaMTX accepts the WHIP settings).
+- The adapter runs on a laptop on the same network as the phone running WildBridge. Running it on the phone itself, so a drone can work over cellular with no laptop, needs a WildBridge fork.
+- WildBridge can't be told where to send video over its API. Its drone name and WHIP server are set by hand in the app; the adapter only checks them against the backend and warns.
+- Safety limits are an altitude ceiling (120 m in the backend, configurable lower in the adapter), a radius from the home point (500 m by default) and an arrival timeout. There is no venue geofence polygon or no-fly area.
+- Altitude is metres above the takeoff point, as DJI flies it, not above the ground under the drone or sea level. A station's height depends on where the drone took off.
+- Tasks fly in a straight line to the target. There's no route planning around obstacles, and whether the drone's obstacle avoidance stays on while WildBridge flies it (virtual sticks) hasn't been checked on the Mini 4 Pro.
+- Take-off, landing and return-to-home stay with the pilot; the adapter only flies an airborne drone to a pose.
+- Stations and tasks are API calls only; the dashboard has no controls for them yet.
+- The drone's telemetry (position, heading, gimbal) reaches the backend but isn't used for map placement yet.
+- One shared `DRONE_AGENT_KEY` for every adapter. Any adapter with it can report for any registered drone.
+- WildBridge is unmaintained (its successor, Lyrebird, is BUSL-1.1, so not usable in production until 2028); we'd have to maintain a fork ourselves.
