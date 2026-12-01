@@ -11,7 +11,7 @@ from sqlmodel import Session, col, select
 from app.auth.routes import Supervisor, current_supervisor
 from app.db import get_session
 from app.fleet.models import OPEN_TASK_STATUSES, Drone, DroneTask, TaskStatus, WatchStation
-from app.fleet.tasks import Pose, TaskOut, Telemetry, is_online, open_task, task_out
+from app.fleet.tasks import Pose, TaskOut, Telemetry, camera_hfov, is_online, open_task, task_out
 from app.models import Event
 
 router = APIRouter(prefix="/v1/drones", tags=["drones"], dependencies=[Depends(current_supervisor)])
@@ -37,6 +37,7 @@ class DroneOut(BaseModel):
     online: bool
     last_seen_at: datetime | None
     telemetry: Telemetry | None
+    camera_hfov_deg: float | None = Field(description="Horizontal field of view of its video; null if not configured")
     task: TaskOut | None = Field(description="The open task: pending, accepted or arrived")
 
 
@@ -66,6 +67,7 @@ def _drone_out(session: Session, drone: Drone) -> DroneOut:
         **drone.model_dump(include={"id", "name", "model", "adapter", "last_seen_at"}),
         online=is_online(drone),
         telemetry=Telemetry.model_validate(drone.telemetry) if drone.telemetry else None,
+        camera_hfov_deg=camera_hfov(drone.model),
         task=task_out(task) if task else None,
     )
 

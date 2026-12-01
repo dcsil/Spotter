@@ -9,6 +9,7 @@ from sqlmodel import Session, col, select
 
 from app.auth.routes import Supervisor, current_supervisor
 from app.db import get_session, utcnow
+from app.fleet.tasks import GeoPoint
 from app.models import EventZone, Incident, IncidentStatus
 from app.storage import SnapshotNotFound, SnapshotStore
 
@@ -32,6 +33,7 @@ class IncidentOut(BaseModel):
     track_id: int | None = Field(description="zone_breach only")
     people_count: int | None = Field(description="Latest count, crowding only")
     map_point: tuple[float, float] | None = Field(description="Latest [x, y] on the site map, fractions 0..1")
+    geo_point: GeoPoint | None = Field(description="Latest position on the ground, from the drone's pose")
     status: IncidentStatus
     has_snapshot: bool
     detection_count: int
@@ -50,6 +52,7 @@ def to_out(incident: Incident, zone: EventZone) -> IncidentOut:
         zone_name=zone.name,
         video_session_id=zone.video_session_id,
         map_point=None if incident.map_x is None else (incident.map_x, incident.map_y),
+        geo_point=None if incident.latitude is None else GeoPoint.model_validate(incident, from_attributes=True),
         has_snapshot=incident.evidence_ref is not None,
     )
 

@@ -7,6 +7,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field
 from sqlmodel import Session, col, select
 
+from app.config import get_settings
 from app.db import utcnow
 from app.fleet.models import (
     MAX_ALTITUDE_M,
@@ -24,6 +25,11 @@ ONLINE_WINDOW = timedelta(seconds=10)
 
 Latitude = Annotated[float, Field(ge=-90, le=90, allow_inf_nan=False)]
 Longitude = Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False)]
+
+
+class GeoPoint(BaseModel):
+    latitude: Latitude
+    longitude: Longitude
 
 
 class Pose(BaseModel):
@@ -83,3 +89,8 @@ def open_task(session: Session, drone_id: str) -> DroneTask | None:
 
 def is_online(drone: Drone) -> bool:
     return drone.last_seen_at is not None and utcnow() - drone.last_seen_at <= ONLINE_WINDOW
+
+
+def camera_hfov(model: str | None) -> float | None:
+    """Horizontal field of view of this drone model's video, or None if it isn't configured."""
+    return get_settings().camera_hfov_deg.get(model) if model else None
