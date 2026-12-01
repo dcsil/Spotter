@@ -50,7 +50,7 @@ curl -X POST localhost:8080/sim/manualOverride      # simulate the pilot taking 
 1. **WildBridge on the phone.** Build [WildBridge](https://github.com/WildDrone/WildBridge) (MIT, pinned at `06e6bbc`; MSDK 5.17.0, which supports the Mini 4 Pro with RC-N2/N3) in Android Studio with a DJI developer app key, install it on the Android phone, and connect the phone to the RC-N2. Its successor, Lyrebird, is source-available under BUSL-1.1 (no production use until 2028), so we stay on WildBridge.
 2. **In the app:** set *Drone Name* to the drone's stream path in Spotter (`drone1` for `drn_01` in the demo config). If MediaMTX isn't on the laptop running the adapter, set *WHIP server* to its `host:8889`. The adapter prints both values on start and warns if the name doesn't match.
 3. **Network:** phone and laptop on the same Wi-Fi or hotspot. On the laptop, set `MEDIAMTX_HOST_IP` in `.env` to its Wi-Fi IP and start MediaMTX (`docker compose up -d mediamtx`); the phone needs TCP 8889 and UDP 8189.
-4. **Settings** in `../.env` (or the environment): `CORE_API_URL`, `DRONE_AGENT_KEY` (same as the backend's), `DRONE_ID`, `WILDBRIDGE_HOST` (the phone's IP, shown in the app). Optional: `DRONE_NAME`, `DRONE_MODEL`, `MAX_SPEED_MPS` (5), `MAX_ALTITUDE_M` (120), `MAX_DISTANCE_FROM_HOME_M` (500), `ARRIVAL_TIMEOUT_S` (300).
+4. **Settings** in `../.env` (or the environment): `CORE_API_URL`, `DRONE_AGENT_KEY` (same as the backend's), `DRONE_ID`, `WILDBRIDGE_HOST` (the phone's IP, shown in the app). Optional: `DRONE_NAME`, `DRONE_MODEL` (`DJI Mini 4 Pro` for alerts on the satellite map; see `CAMERA_HFOV_DEG`), `MAX_SPEED_MPS` (5), `MAX_ALTITUDE_M` (120), `MAX_DISTANCE_FROM_HOME_M` (500), `ARRIVAL_TIMEOUT_S` (300).
 5. **Fly:** take off by hand, check the app shows AUTO, then `uv run python -m adapter.main`. Connecting to telemetry is what starts WildBridge's video, so the worker can read `rtsp://<laptop>:8554/drone1`.
 
 Before the first real flight: test over an open field at low speed (`MAX_SPEED_MPS=2`), with the pilot's hands on the sticks, and check whether your model's obstacle avoidance stays on while WildBridge is flying it (it flies with virtual sticks). Transport Canada rules still apply: the pilot keeps the drone in sight and is responsible for the flight.
@@ -64,7 +64,6 @@ Stations are per event: `PUT /v1/events/{event_id}/stations/{id}` with `name`, `
 - No dashboard controls: stations and tasks are API calls for now.
 - The adapter runs on a laptop beside the phone. Running it on the phone itself (inside a WildBridge fork) would drop the laptop and let a drone work over cellular alone.
 - No venue geofence polygon; the limits are a radius from home and an altitude.
-- Map placement doesn't use the drone's pose yet, though the telemetry (position, heading, gimbal) now reaches the backend.
 - Mavic and Matrice: same WildBridge app and adapter (MSDK v5 supports Mavic 3 Enterprise, M30, M300/M350, M4), but only the simulator has been run so far, no aircraft.
 
 ## Develop
