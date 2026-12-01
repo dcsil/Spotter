@@ -44,6 +44,7 @@ class PoseFeed:
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._failing = False
+        self._warned_no_fov = False
 
     def start(self) -> None:
         threading.Thread(target=self._run, name="pose", daemon=True).start()
@@ -61,6 +62,16 @@ class PoseFeed:
         telemetry, hfov = body.get("telemetry"), body.get("camera_hfov_deg")
         pose = Pose.from_telemetry(telemetry) if telemetry else None
         age = body.get("age_s") or 0.0
+        if pose and not hfov:
+            # Otherwise alerts quietly go without a ground position; say why, once until it's fixed.
+            if not self._warned_no_fov:
+                log.warning(
+                    "the drone reports its pose but its model has no field of view, so alerts go without a ground "
+                    "position: set DRONE_MODEL on the adapter to a model in the API's CAMERA_HFOV_DEG"
+                )
+            self._warned_no_fov = True
+        elif hfov:
+            self._warned_no_fov = False
         with self._lock:
             self._seen = Seen(pose, hfov) if pose and hfov else None
             # When the drone reported, on our clock: the API's clock may differ from ours, the age doesn't.

@@ -146,3 +146,23 @@ def test_odd_reply_does_not_stop_the_feed(monkeypatch):
         assert pose_feed.current() is not None
     finally:
         pose_feed.stop()
+
+
+def test_a_drone_model_with_no_field_of_view_is_logged_once(caplog):
+    no_fov = {"telemetry": TELEMETRY, "age_s": 0.1, "camera_hfov_deg": None}
+    fixed = {"telemetry": TELEMETRY, "age_s": 0.1, "camera_hfov_deg": 69.7}
+    f, _, _ = feed(no_fov, no_fov, no_fov, fixed, no_fov)
+    for _ in range(3):
+        f.poll()
+    assert f.current() is None
+    assert caplog.text.count("set DRONE_MODEL") == 1
+    f.poll()
+    assert f.current() is not None and caplog.text.count("set DRONE_MODEL") == 1
+    f.poll()  # broken again after being fixed: say so again
+    assert caplog.text.count("set DRONE_MODEL") == 2
+
+
+def test_no_field_of_view_warning_without_a_pose(caplog):
+    f, _, _ = feed({"telemetry": None, "age_s": None, "camera_hfov_deg": None})
+    f.poll()
+    assert "DRONE_MODEL" not in caplog.text
