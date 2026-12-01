@@ -222,10 +222,10 @@ def pose_of(api, session_id="drone1"):
 
 def test_worker_reads_the_drone_pose(agent_api):
     register(agent_api)
-    assert pose_of(agent_api).json() == {"telemetry": None, "age_s": None, "camera_hfov_deg": 69.7}
+    assert pose_of(agent_api).json() == {"telemetry": None, "age_s": None, "camera_hfov_deg": 64.0}
     beat(agent_api, telemetry=TELEMETRY)
     body = pose_of(agent_api).json()
-    assert body["camera_hfov_deg"] == 69.7
+    assert body["camera_hfov_deg"] == 64.0
     assert 0 <= body["age_s"] < 5
     assert {k: body["telemetry"][k] for k in TELEMETRY} == TELEMETRY
 
@@ -261,7 +261,7 @@ def test_unconfigured_model_has_no_field_of_view(agent_api, auth):
 def test_drones_list_their_field_of_view(agent_api, auth):
     register(agent_api)
     [drone] = [d for d in agent_api.get("/v1/drones", headers=auth).json() if d["id"] == "drn_01"]
-    assert drone["camera_hfov_deg"] == 69.7
+    assert drone["camera_hfov_deg"] == 64.0
 
 
 def test_pose_route_needs_the_worker_key(agent_api):
