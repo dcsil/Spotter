@@ -18,14 +18,14 @@ The drone only ever talks to its controller over DJI's radio. The phone on the c
 1. A supervisor sends the drone to a watch station (`POST /v1/drones/{id}/tasks {"station_id": "north_gate"}`) or a pose. The new task cancels any open one for that drone.
 2. The adapter heartbeats every second with telemetry and gets back the task the drone should be doing.
 3. It checks the task against its limits, sends WildBridge's nose-forward goto (the drone faces where it flies, then turns to the heading on arrival) and the camera tilt, and reports `accepted`.
-4. When telemetry shows that goto reached, it sets the tilt again and reports `arrived`. The drone holds there and watches until it's sent elsewhere or the task is cancelled.
+4. When telemetry shows that goto reached and the drone within 5 m (and 2 m of height) of the target, it sets the tilt again and reports `arrived`. The drone holds there and watches until it's sent elsewhere or the task is cancelled.
 
 | What happens | What the adapter does | Task becomes |
 |---|---|---|
 | Supervisor cancels | Stops the drone where it is (hover) | `cancelled` |
-| Supervisor sends another task | Flies the new one (WildBridge swaps the target in flight) | old one `cancelled` |
+| Supervisor sends another task | Flies the new one (WildBridge swaps the target in flight). If the new one can't start, stops the drone where it is | old one `cancelled` |
 | Pilot flips AUTO/MANUAL in the app, or moves the sticks during a flight | Sends nothing more | `failed` |
-| Manual override already on when a task arrives | Doesn't fly it | `rejected` |
+| Manual override already on when a task arrives | Doesn't fly it | `rejected` (`failed` if it had already started, e.g. after an adapter restart) |
 | Target above `MAX_ALTITUDE_M`, or more than `MAX_DISTANCE_FROM_HOME_M` from home, or no home point yet | Doesn't fly it | `rejected` |
 | Not there within `ARRIVAL_TIMEOUT_S` | Stops the drone | `failed` |
 | Adapter loses the Core API | Keeps going; WildBridge finishes the flight on its own | unchanged |

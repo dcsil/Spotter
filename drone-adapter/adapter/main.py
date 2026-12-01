@@ -6,6 +6,7 @@ Settings come from the environment or ../.env: see README.md.
 
 import logging
 import time
+from collections.abc import Callable
 from urllib.parse import urlsplit
 
 import httpx
@@ -29,6 +30,9 @@ def _retry(what: str, call):
             log.warning("%s failed (%s), retrying", what, e)
         except httpx.HTTPError as e:
             log.warning("%s unreachable (%s), retrying", what, e)
+        except ValueError as e:
+            # Not the reply we expect, e.g. a Wi-Fi login page answering instead.
+            log.warning("%s sent something unreadable (%s), retrying", what, e)
         time.sleep(3)
 
 
@@ -50,12 +54,36 @@ def check_video(registration: dict, wildbridge_name: str) -> None:
     log.info("in the app, set WHIP server to %s (or leave it empty if MediaMTX runs on this machine)", server)
 
 
+def step_safely(agent: Agent, register: Callable[[], object]) -> None:
+    """One heartbeat. Never raises: if the loop died mid-flight, a later cancel would never reach the drone."""
+    try:
+        agent.step()
+    except httpx.HTTPStatusError as e:
+        log.warning("heartbeat failed (%s)", e)
+        if e.response.status_code == 404 and "not registered" in e.response.text:
+            # The Core API forgot the drone, e.g. its database was reset.
+            log.warning("the Core API no longer knows this drone: registering it again")
+            try:
+                register()
+            except (httpx.HTTPError, ValueError) as e2:
+                log.warning("registering again failed (%s)", e2)
+    except httpx.HTTPError as e:
+        # The drone keeps doing what it was doing; WildBridge doesn't need us to finish a flight.
+        log.warning("heartbeat failed (%s)", e)
+    except Exception:
+        log.exception("heartbeat step failed; carrying on")
+
+
 def run(settings: Settings) -> None:
     wildbridge = WildBridge(settings.wildbridge_host, settings.wildbridge_http_port, settings.wildbridge_telemetry_port)
     backend = Backend(settings.core_api_url, settings.drone_agent_key.get_secret_value(), settings.drone_id)
     app_config = _retry("WildBridge", wildbridge.config)
     name = settings.drone_name or app_config.get("droneName") or settings.drone_id
-    registration = _retry("registration", lambda: backend.register(name, settings.drone_model or None, ADAPTER))
+
+    def register() -> dict:
+        return backend.register(name, settings.drone_model or None, ADAPTER)
+
+    registration = _retry("registration", register)
     log.info("registered %s (%s) with %s", settings.drone_id, name, settings.core_api_url)
     check_video(registration, app_config.get("droneName", ""))
     # Connecting to telemetry is what starts WildBridge's video.
@@ -71,11 +99,7 @@ def run(settings: Settings) -> None:
     interval = registration["heartbeat_interval_s"]
     while True:
         started = time.monotonic()
-        try:
-            agent.step()
-        except httpx.HTTPError as e:
-            # The drone keeps doing what it was doing; WildBridge doesn't need us to finish a flight.
-            log.warning("heartbeat failed (%s)", e)
+        step_safely(agent, register)
         time.sleep(max(0.0, interval - (time.monotonic() - started)))
 
 

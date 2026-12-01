@@ -20,6 +20,12 @@ from adapter.geo import distance_m
 
 log = logging.getLogger(__name__)
 
+# WildBridge reports "reached" and the latest goto's seq separately, so for a moment after a new goto it can show
+# the old target's reached with the new seq. Arrival also needs the drone to be there; looser than WildBridge's own
+# 1.5 m and 0.5 m, so it never holds up a real arrival.
+ARRIVAL_RADIUS_M = 5.0
+ARRIVAL_ALTITUDE_M = 2.0
+
 
 @dataclass(frozen=True)
 class Limits:
@@ -41,31 +47,40 @@ class Agent:
     def __init__(self, backend: Backend, drone: Drone, limits: Limits, clock: Callable[[], float] = time.monotonic):
         self.backend, self.drone, self.limits, self.clock = backend, drone, limits, clock
         self.active: Active | None = None
+        # A flight to a task that's no longer the drone's: stop it, retrying until it's stopped, a new goto
+        # replaces it, or the pilot takes over.
+        self.stop_pending = False
         self._first_step = True
 
     def step(self) -> None:
         state = self.drone.state()
         task = self.backend.heartbeat(state.telemetry if state else None)
         override = bool(state and state.telemetry.get("manual_override"))
-        first, self._first_step = self._first_step, False
+        # The first step with telemetry: before it, there's no telling whether an arrived task is still on station.
+        first = self._first_step and state is not None
+        if state is not None:
+            self._first_step = False
 
         if self.active and (task is None or task.id != self.active.task.id):
             if task is None:
                 log.info("task %s cancelled: holding position", self.active.task.id)
-                if not override:
-                    self._safely(self.drone.abort)
+                self.stop_pending = True
             else:
                 log.info("task %s replaced by %s", self.active.task.id, task.id)
+                # The new task's goto replaces this flight, if it starts; otherwise it is stopped below.
+                self.stop_pending = self.stop_pending or not self.active.arrived
             self.active = None
 
-        if task is None:
-            return
-        if self.active is None:
-            if first and task.status == "arrived":
+        starting = task is not None and self.active is None
+        if starting:
+            if first and task.status == "arrived" and state is not None and _at(task, state.telemetry):
                 # We restarted while it was on station. Keep watching it; don't fly it again.
                 self.active = Active(task, None, self.clock(), arrived=True)
             else:
                 self._start(task, state, override)
+        if self.stop_pending:
+            self._stop_stale_flight(override)
+        if task is None or starting:
             return
         if override:
             self._finish("failed", "The pilot took over on the controller")
@@ -76,18 +91,19 @@ class Agent:
         if state is None:
             return  # no link to the drone yet; the task waits
         if override:
-            self._report(task, "rejected", "Manual override is on: clear it on the controller to accept tasks")
+            self._refuse(task, "Manual override is on: clear it on the controller to accept tasks")
             return
         if reason := self._outside_limits(task, state.telemetry):
-            self._report(task, "rejected", reason)
+            self._refuse(task, reason)
             return
         try:
+            # Tilt first: if it fails, no flight has started that would need stopping.
+            self.drone.gimbal_pitch(task.gimbal_pitch_deg)
             seq = self.drone.goto(
                 task.latitude, task.longitude, task.altitude_m, task.heading_deg, self.limits.max_speed_mps
             )
-            self.drone.gimbal_pitch(task.gimbal_pitch_deg)
         except CommandRejected as e:
-            self._report(task, "rejected", f"Drone refused it: {e}")
+            self._refuse(task, f"Drone refused it: {e}")
             return
         except httpx.HTTPError as e:
             self._report(task, "failed", f"Couldn't reach the drone: {e}")
@@ -100,9 +116,23 @@ class Agent:
             log.info("task %s was cancelled as it started: holding position", task.id)
             self._safely(self.drone.abort)
 
+    def _stop_stale_flight(self, override: bool) -> None:
+        if self.active is not None and self.active.seq is not None:
+            self.stop_pending = False  # a new goto took over
+        elif override:
+            self.stop_pending = False  # the pilot has it
+        elif self._safely(self.drone.abort):
+            log.info("stopped the flight to a task that's no longer the drone's")
+            self.stop_pending = False
+
     def _check_arrival(self, state: DroneState | None) -> None:
         active = self.active
-        if state is not None and state.reached_seq is not None and state.reached_seq == active.seq:
+        if (
+            state is not None
+            and state.reached_seq is not None
+            and state.reached_seq == active.seq
+            and _at(active.task, state.telemetry)
+        ):
             # Again on arrival: the tilt sent at the start can be lost while the drone turns.
             self._safely(lambda: self.drone.gimbal_pitch(active.task.gimbal_pitch_deg))
             if self.backend.report(active.task.id, "arrived"):
@@ -127,16 +157,35 @@ class Agent:
             )
         return None
 
+    def _refuse(self, task: Task, detail: str) -> None:
+        # Only a task that hasn't started can be rejected; one already accepted or arrived (we restarted, or it
+        # came back mid-run) can only fail.
+        self._report(task, "rejected" if task.status == "pending" else "failed", detail)
+
     def _report(self, task: Task, status: str, detail: str | None = None) -> None:
         log.info("task %s: %s%s", task.id, status, f" ({detail})" if detail else "")
-        self.backend.report(task.id, status, detail)
+        if not self.backend.report(task.id, status, detail):
+            log.warning("backend refused %s for task %s", status, task.id)
 
     def _finish(self, status: str, detail: str) -> None:
         self._report(self.active.task, status, detail)
         self.active = None
 
-    def _safely(self, command: Callable[[], None]) -> None:
+    def _safely(self, command: Callable[[], None]) -> bool:
         try:
             command()
+            return True
         except (CommandRejected, httpx.HTTPError) as e:
             log.warning("drone command failed: %s", e)
+            return False
+
+
+def _at(task: Task, telemetry: dict) -> bool:
+    """The drone is at the task's position and height, as far as its telemetry says."""
+    lat, lon, alt = telemetry.get("latitude"), telemetry.get("longitude"), telemetry.get("altitude_m")
+    if lat is None or lon is None or alt is None:
+        return False
+    return (
+        distance_m(lat, lon, task.latitude, task.longitude) <= ARRIVAL_RADIUS_M
+        and abs(alt - task.altitude_m) <= ARRIVAL_ALTITUDE_M
+    )

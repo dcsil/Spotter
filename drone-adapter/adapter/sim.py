@@ -152,6 +152,9 @@ class Simulator:
 
 def _http_handler(drone: SimDrone) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
+        # Like WildBridge: an HTTP/1.1 reply with no "Connection: close", then the connection is closed anyway.
+        protocol_version = "HTTP/1.1"
+
         def log_message(self, fmt, *args):
             log.debug(fmt, *args)
 
@@ -162,6 +165,9 @@ def _http_handler(drone: SimDrone) -> type[BaseHTTPRequestHandler]:
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+            # Over Wi-Fi the close reaches the adapter a moment after the reply, in time for its next command.
+            time.sleep(0.005)
+            self.close_connection = True
 
         def do_GET(self):
             if self.path == "/config":

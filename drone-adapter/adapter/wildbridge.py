@@ -33,7 +33,11 @@ class WildBridgeRejected(CommandRejected):
 class WildBridge:
     def __init__(self, host: str, http_port: int = 8080, telemetry_port: int = 8081, timeout: float = 5):
         self.host, self.telemetry_port = host, telemetry_port
-        self._http = httpx.Client(base_url=f"http://{host}:{http_port}", timeout=timeout)
+        # No keep-alive: WildBridge closes every connection after one reply without saying so, and a reused one
+        # fails the next command with "connection reset".
+        self._http = httpx.Client(
+            base_url=f"http://{host}:{http_port}", timeout=timeout, limits=httpx.Limits(max_keepalive_connections=0)
+        )
         self._latest: dict | None = None
         self._latest_at = 0.0
         self._lock = threading.Lock()
@@ -105,6 +109,8 @@ class WildBridge:
                                 data = json.loads(line)
                             except ValueError:
                                 continue
+                            if not isinstance(data, dict):
+                                continue
                             with self._lock:
                                 self._latest, self._latest_at = data, time.monotonic()
             except OSError as e:
@@ -126,16 +132,20 @@ def _point(data) -> tuple[float, float] | None:
     return lat, lon
 
 
+def _dict(value) -> dict:
+    return value if isinstance(value, dict) else {}
+
+
 def to_spotter(raw: dict) -> dict:
-    """WildBridge telemetry in the Core API's shape. Leaves out what the drone didn't report."""
+    """WildBridge telemetry in the Core API's shape. Leaves out what the drone didn't report, or reported garbled."""
     out: dict = {}
     if point := _point(raw.get("location")):
         out["latitude"], out["longitude"] = point
-    if (alt := _number((raw.get("location") or {}).get("altitude"))) is not None:
+    if (alt := _number(_dict(raw.get("location")).get("altitude"))) is not None:
         out["altitude_m"] = alt
     if (heading := _number(raw.get("heading"))) is not None:
         out["heading_deg"] = heading % 360
-    gimbal = raw.get("gimbalAttitude") or {}
+    gimbal = _dict(raw.get("gimbalAttitude"))
     if (pitch := _number(gimbal.get("pitch"))) is not None:
         out["gimbal_pitch_deg"] = pitch
     if (gyaw := _number(gimbal.get("yaw"))) is not None:
@@ -154,7 +164,7 @@ def to_spotter(raw: dict) -> dict:
 
 
 def state_of(raw: dict | None) -> DroneState | None:
-    if raw is None:
+    if not isinstance(raw, dict):
         return None
     reached = raw.get("waypointReached") is True and isinstance(raw.get("waypointSeq"), int)
     return DroneState(telemetry=to_spotter(raw), reached_seq=raw["waypointSeq"] if reached else None)

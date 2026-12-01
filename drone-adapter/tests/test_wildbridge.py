@@ -1,9 +1,13 @@
+import json
 import math
+import socketserver
+import threading
+import time
 
 import pytest
 
 from adapter.geo import distance_m, heading_to_yaw
-from adapter.wildbridge import WildBridgeRejected, state_of, to_spotter
+from adapter.wildbridge import WildBridge, WildBridgeRejected, state_of, to_spotter
 
 from .conftest import HOME, wait_for
 
@@ -85,3 +89,61 @@ def test_telemetry_goes_stale_when_the_link_drops(sim, wildbridge, monkeypatch):
     monkeypatch.setattr("adapter.wildbridge.STALE_AFTER_S", 0.2)
     sim.stop()
     assert wait_for(lambda: wildbridge.state() is None)
+
+
+# Laith's review, 4: telemetry the adapter can't read must never crash it.
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        RAW | {"location": None, "gimbalAttitude": "n/a"},
+        RAW | {"location": "x", "gimbalAttitude": [1, 2], "homeLocation": 7},
+        {"location": {"latitude": "a", "altitude": None}},
+        {},
+    ],
+)
+def test_garbled_telemetry_fields_are_left_out(raw):
+    out = to_spotter(raw)
+    assert "gimbal_pitch_deg" not in out or isinstance(raw.get("gimbalAttitude"), dict)
+    assert state_of(raw).telemetry == out
+
+
+@pytest.mark.parametrize("raw", ["ok", 3, [RAW], None])
+def test_telemetry_that_isnt_an_object_has_no_state(raw):
+    assert state_of(raw) is None
+
+
+def test_the_telemetry_reader_skips_lines_that_arent_objects():
+    good = {"location": {"latitude": 43.66, "longitude": -79.39, "altitude": 10.0}}
+    # The good line first: what follows must not replace it, or the next state() call would crash.
+    lines = [json.dumps(good), '"ok"', "42", "[1, 2]", "null", "not json"]
+    sent = threading.Event()
+
+    class Handler(socketserver.StreamRequestHandler):
+        def handle(self):
+            self.wfile.write(("\n".join(lines) + "\n").encode())
+            self.wfile.flush()
+            sent.set()
+            time.sleep(1)
+
+    with socketserver.TCPServer(("127.0.0.1", 0), Handler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        wb = WildBridge("127.0.0.1", 1, server.server_address[1])
+        wb.start_telemetry()
+        try:
+            assert wait_for(lambda: wb.telemetry() is not None) and sent.wait(2)
+            time.sleep(0.2)  # let the reader get through the rest
+            assert wb.telemetry() == good and wb.state().telemetry["altitude_m"] == 10.0
+        finally:
+            wb.stop()
+            server.shutdown()
+
+
+def test_back_to_back_commands_dont_reuse_a_closed_connection(sim, wildbridge):
+    # WildBridge (and the simulator) close each connection after one reply without saying so. A client that
+    # reuses it fails every other command with "connection reset": the tilt goes through, the goto doesn't.
+    for _ in range(50):
+        wildbridge.gimbal_pitch(-90)
+        wildbridge.goto(HOME[0] + 0.0005, HOME[1], 20, 90, 5)
+    assert sim.drone.seq == 50

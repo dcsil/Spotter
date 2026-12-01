@@ -35,7 +35,7 @@ def task(task_id="t1", north_m=100.0, east_m=0.0, **fields) -> Task:
 
 
 class FakeBackend:
-    """The Core API's agent routes in memory, with its rule that cancelled tasks refuse reports."""
+    """The Core API's agent routes in memory, with the same status rules: anything else gets a 409 (False)."""
 
     TRANSITIONS: ClassVar = {
         "pending": {"accepted", "rejected", "failed"},
@@ -47,6 +47,8 @@ class FakeBackend:
         self.task: Task | None = None
         self.cancelled: set[str] = set()
         self.reports: list[tuple[str, str, str | None]] = []
+        # Reports the real backend would answer 409; an adapter that sends one is out of step with it.
+        self.refused: list[tuple[str, str]] = []
         self.telemetry: list[dict | None] = []
 
     def heartbeat(self, telemetry):
@@ -57,7 +59,8 @@ class FakeBackend:
         if task_id in self.cancelled or self.task is None or self.task.id != task_id:
             return False
         if status != self.task.status and status not in self.TRANSITIONS.get(self.task.status, set()):
-            raise AssertionError(f"bad transition {self.task.status} -> {status}")
+            self.refused.append((self.task.status, status))
+            return False
         self.reports.append((task_id, status, detail))
         self.task = dataclasses.replace(self.task, status=status)
         if status in ("rejected", "failed"):
@@ -90,4 +93,6 @@ def wildbridge(sim):
 
 @pytest.fixture
 def backend():
-    return FakeBackend()
+    b = FakeBackend()
+    yield b
+    assert b.refused == [], "the adapter sent a status change the backend refuses"
