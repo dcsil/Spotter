@@ -1,15 +1,36 @@
-import type { EventDetails, Incident } from "../api/types";
+import type { Drone, EventDetails, Incident } from "../api/types";
 import { useEventMapUrl } from "../hooks/useEventMapUrl";
+import { poseOf } from "../map/camera";
+import SatelliteMap from "./SatelliteMap";
 
 interface Props {
   token: string;
   event: EventDetails | null;
+  drones: Drone[];
   incidents: Incident[];
   selectedId: string | null;
   onSelect: (id: string) => void;
 }
 
-export default function EventMapPanel({ token, event, incidents, selectedId, onSelect }: Props) {
+/**
+ * The satellite map once this event's drones report where they are (or alerts carry a ground position);
+ * otherwise the uploaded site map with its 4-point alignment, as for replayed footage.
+ */
+export default function EventMapPanel({ token, event, drones, incidents, selectedId, onSelect }: Props) {
+  const eventDroneIds = new Set(event?.video_sessions.map((v) => v.drone_id) ?? []);
+  const eventDrones = drones.filter((d) => eventDroneIds.has(d.id));
+  const live = eventDrones.some((d) => d.online && poseOf(d.telemetry)) || incidents.some((i) => i.geo_point);
+  if (live) {
+    return (
+      <section className="panel" aria-label="Event map">
+        <SatelliteMap drones={eventDrones} incidents={incidents} selectedId={selectedId} onSelect={onSelect} />
+      </section>
+    );
+  }
+  return <SiteMap token={token} event={event} incidents={incidents} selectedId={selectedId} onSelect={onSelect} />;
+}
+
+function SiteMap({ token, event, incidents, selectedId, onSelect }: Omit<Props, "drones">) {
   const selected = incidents.find((i) => i.id === selectedId) ?? null;
   const zoneOf = (i: Incident) => event?.zones.find((z) => z.id === i.zone_id) ?? null;
   const sessionId = selected ? (zoneOf(selected)?.video_session_id ?? null) : null;

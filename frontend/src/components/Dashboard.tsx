@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { getEvent } from "../api/client";
 import type { EventDetails } from "../api/types";
 import { useAuth } from "../auth/AuthProvider";
+import { useDronePoll } from "../hooks/useDronePoll";
 import { useIncidentPoll } from "../hooks/useIncidentPoll";
 import DecisionControls from "./DecisionControls";
 import GlassSurface from "./GlassSurface";
@@ -16,6 +17,7 @@ export default function Dashboard({ token }: { token: string }) {
   const { supervisor, logout } = useAuth();
   const poll = useIncidentPoll(token, eventId);
   const { refresh } = poll;
+  const drones = useDronePoll(token);
   const [event, setEvent] = useState<EventDetails | null>(null);
   const [eventError, setEventError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -118,6 +120,7 @@ export default function Dashboard({ token }: { token: string }) {
                   <EventMapPanel
                     token={token}
                     event={event}
+                    drones={drones}
                     incidents={incidents}
                     selectedId={selected.id}
                     onSelect={setSelectedId}
