@@ -112,11 +112,12 @@ export default function Dashboard({ token }: { token: string }) {
           {alertsOpen && (
             <div id="alerts-panel" role="region" aria-labelledby="alerts-heading">
               {selected ? (
-                <div key={selected.id} className="alert-detail">
+                // Not keyed by the alert, so the map keeps its zoom when another pin is picked.
+                <div className="alert-detail">
                   <button type="button" className="back" onClick={() => setSelectedId(null)}>
                     All alerts
                   </button>
-                  <IncidentDetail token={token} incident={selected} event={event} />
+                  <IncidentDetail key={`detail-${selected.id}`} token={token} incident={selected} event={event} />
                   <EventMapPanel
                     token={token}
                     event={event}
@@ -125,7 +126,7 @@ export default function Dashboard({ token }: { token: string }) {
                     selectedId={selected.id}
                     onSelect={setSelectedId}
                   />
-                  <DecisionControls token={token} incidentId={selected.id} onDone={refresh} />
+                  <DecisionControls key={`decide-${selected.id}`} token={token} incidentId={selected.id} onDone={refresh} />
                 </div>
               ) : (
                 <IncidentList

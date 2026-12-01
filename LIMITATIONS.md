@@ -63,7 +63,8 @@ This file tracks deliberate simplifications and open gaps for Demo 1. See #15.
 - The camera's field of view comes from config (`CAMERA_HFOV_DEG`, by drone model). The Mini 4 Pro's 69.7 degrees is worked out from DJI's spec (82.1 degree diagonal, 4:3 sensor, 16:9 video at full width) and still needs one calibration hover over a known distance. A drone whose model isn't listed gets no ground positions.
 - DJI reports gimbal yaw as a compass bearing, and the WildBridge simulator matches. If a real drone reports it relative to the nose, the map turns with the drone; the first hover will show it.
 - No lens distortion model. Points near the frame corners can be off by a few percent of their distance.
-- Only live streams use the pose. Replayed files keep the site map and its 4-point alignment, even if the session's drone is online.
+- Only live streams use the pose. Replayed files keep the site map and its 4-point alignment. A clip replayed through MediaMTX looks like a live stream to the worker, so set `USE_DRONE_POSE=false` for it, or its alerts get the pose of whatever drone owns that session.
+- The dashboard draws the camera's footprint for 16:9 video, which is what the Mini 4 Pro streams. The worker uses the real frame shape, so with other video shapes the outline and the pins disagree near the top and bottom edges.
 - Breaches are placed at the bottom-centre of the person's box, crowds at the average of their feet. A person partly hidden at the frame edge is placed by the visible part.
 - The dashboard map loads Esri World Imagery tiles from Esri's servers, so it needs internet access. Imagery can be a few years old.
 

@@ -13,14 +13,20 @@ interface Props {
 }
 
 /**
- * The satellite map once this event's drones report where they are (or alerts carry a ground position);
- * otherwise the uploaded site map with its 4-point alignment, as for replayed footage.
+ * Picked per selected alert: the satellite map if it has a ground position, or has no site-map point and its
+ * session's drone is reporting where it is; otherwise the uploaded site map with its 4-point alignment (replays).
  */
 export default function EventMapPanel({ token, event, drones, incidents, selectedId, onSelect }: Props) {
   const eventDroneIds = new Set(event?.video_sessions.map((v) => v.drone_id) ?? []);
   const eventDrones = drones.filter((d) => eventDroneIds.has(d.id));
-  const live = eventDrones.some((d) => d.online && poseOf(d.telemetry)) || incidents.some((i) => i.geo_point);
-  if (live) {
+  const selected = incidents.find((i) => i.id === selectedId) ?? null;
+  const sessionId = selected
+    ? (selected.video_session_id ?? event?.zones.find((z) => z.id === selected.zone_id)?.video_session_id)
+    : undefined;
+  const droneId = event?.video_sessions.find((v) => v.id === sessionId)?.drone_id;
+  const drone = eventDrones.find((d) => d.id === droneId);
+  const droneLive = drone !== undefined && drone.online && poseOf(drone.telemetry) !== null;
+  if (selected?.geo_point || (!selected?.map_point && droneLive)) {
     return (
       <section className="panel" aria-label="Event map">
         <SatelliteMap drones={eventDrones} incidents={incidents} selectedId={selectedId} onSelect={onSelect} />

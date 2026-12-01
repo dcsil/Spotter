@@ -1,5 +1,5 @@
 import "leaflet/dist/leaflet.css";
-import { Fragment, useEffect } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { CircleMarker, MapContainer, Polygon, TileLayer, Tooltip, useMap } from "react-leaflet";
 import type { Drone, Incident } from "../api/types";
 import { footprint, type LatLon, poseOf } from "../map/camera";
@@ -19,12 +19,14 @@ const pinColour = (i: Incident, selected: boolean) =>
   selected ? (i.type === "crowding" ? "#1d4ed8" : "#b91c1c") : i.type === "crowding" ? "#2563eb" : "#f59e0b";
 
 /** Moves to the selected alert when the selection changes, and otherwise leaves the view to the supervisor. */
-function FollowSelection({ target }: { target: LatLon | null }) {
+function FollowSelection({ id, target }: { id: string | null; target: LatLon | null }) {
   const map = useMap();
-  const [lat, lon] = target ?? [null, null];
+  // Read at selection time only: a pin that moves on the next poll mustn't pull the view back.
+  const latest = useRef(target);
+  latest.current = target;
   useEffect(() => {
-    if (lat !== null && lon !== null) map.panTo([lat, lon]);
-  }, [map, lat, lon]);
+    if (latest.current) map.panTo(latest.current);
+  }, [map, id]);
   return null;
 }
 
@@ -53,7 +55,7 @@ export default function SatelliteMap({ drones, incidents, selectedId, onSelect }
     <>
       <MapContainer className="satellite-map" center={start} zoom={18} maxZoom={21} scrollWheelZoom>
         <TileLayer url={ESRI_TILES} attribution={ESRI_ATTRIBUTION} maxNativeZoom={19} maxZoom={21} />
-        <FollowSelection target={selectedAt} />
+        <FollowSelection id={selectedId} target={selectedAt} />
         {flying.map(({ drone, pose }) => {
           const outline = drone.camera_hfov_deg ? footprint(pose!, drone.camera_hfov_deg) : null;
           return (
