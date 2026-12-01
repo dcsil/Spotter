@@ -54,3 +54,29 @@ This file tracks deliberate simplifications and open gaps for Demo 1. See #15.
 - The eval event stores only the first zone segment as its API polygon (snapshot outline and pin). Detection uses the time-segmented `worker/zones/*.json` through `ZONES_FILE`, which is eval-only and file-only.
 - Eval runs write real incidents and snapshots to the deployed database under `evt_eval_demo1`. The dashboard filters by `event_id` so they stay out of the supervisor feed, but nothing deletes them automatically.
 - The eval needs `uv`, `ffprobe`, the gitignored clips in `data/footage/` and the deployed `CORE_API_URL`, `WORKER_API_KEY` and `DATABASE_URL`; it is not run in CI.
+
+## Map from the drone's pose (#60)
+
+- The ground is assumed flat, at the height of the takeoff point. On a slope, or with the drone launched from a roof or a hill, alerts land short of or past the real spot, by roughly the height difference times how far out the camera is looking.
+- Altitude is DJI's height above takeoff, not above the ground under the drone. Take off from the field you're watching.
+- Telemetry arrives about once a second and isn't matched to video frames. Positions are right while the drone hovers and loose while it flies or turns. A pose older than 3 s is dropped, and those alerts go without a ground position.
+- The camera's field of view comes from config (`CAMERA_HFOV_DEG`, by drone model). The Mini 4 Pro's 69.7 degrees is worked out from DJI's spec (82.1 degree diagonal, 4:3 sensor, 16:9 video at full width) and still needs one calibration hover over a known distance. A drone whose model isn't listed gets no ground positions.
+- DJI reports gimbal yaw as a compass bearing, and the WildBridge simulator matches. If a real drone reports it relative to the nose, the map turns with the drone; the first hover will show it.
+- No lens distortion model. Points near the frame corners can be off by a few percent of their distance.
+- Only live streams use the pose. Replayed files keep the site map and its 4-point alignment. A clip replayed through MediaMTX looks like a live stream to the worker, so set `USE_DRONE_POSE=false` for it, or its alerts get the pose of whatever drone owns that session.
+- The dashboard draws the camera's footprint for 16:9 video, which is what the Mini 4 Pro streams. The worker uses the real frame shape, so with other video shapes the outline and the pins disagree near the top and bottom edges.
+- Breaches are placed at the bottom-centre of the person's box, crowds at the average of their feet. A person partly hidden at the frame edge is placed by the visible part.
+- The dashboard map loads Esri World Imagery tiles from Esri's servers, so it needs internet access. Imagery can be a few years old.
+
+## Drone adapter (`drone-adapter/`)
+
+- Only run against the WildBridge simulator: no real drone has been flown by it, and WebRTC video from a real phone into MediaMTX is untested (only that MediaMTX accepts the WHIP settings).
+- The adapter runs on a laptop on the same network as the phone running WildBridge. Running it on the phone itself, so a drone can work over cellular with no laptop, needs a WildBridge fork.
+- WildBridge can't be told where to send video over its API. Its drone name and WHIP server are set by hand in the app; the adapter only checks them against the backend and warns.
+- Safety limits are an altitude ceiling (120 m in the backend, configurable lower in the adapter), a radius from the home point (500 m by default) and an arrival timeout. There is no venue geofence polygon or no-fly area.
+- Altitude is metres above the takeoff point, as DJI flies it, not above the ground under the drone or sea level. A station's height depends on where the drone took off.
+- Tasks fly in a straight line to the target. There's no route planning around obstacles, and whether the drone's obstacle avoidance stays on while WildBridge flies it (virtual sticks) hasn't been checked on the Mini 4 Pro.
+- Take-off, landing and return-to-home stay with the pilot; the adapter only flies an airborne drone to a pose.
+- Stations and tasks are API calls only; the dashboard has no controls for them yet.
+- One shared `DRONE_AGENT_KEY` for every adapter. Any adapter with it can report for any registered drone.
+- WildBridge is unmaintained (its successor, Lyrebird, is BUSL-1.1, so not usable in production until 2028); we'd have to maintain a fork ourselves.

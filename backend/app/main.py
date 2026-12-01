@@ -6,6 +6,9 @@ from app.auth.routes import router as auth_router
 from app.config import get_settings
 from app.db import get_engine
 from app.events.routes import router as events_router
+from app.fleet.agent import router as agent_router
+from app.fleet.control import router as drones_router
+from app.fleet.control import stations_router
 from app.fleet.routes import router as fleet_router
 from app.incidents.ingest import router as ingest_router
 from app.incidents.routes import router as incidents_router
@@ -17,7 +20,16 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT"],
     allow_headers=["Authorization", "Content-Type"],
 )
-for router in (auth_router, events_router, fleet_router, incidents_router, ingest_router):
+for router in (
+    auth_router,
+    events_router,
+    fleet_router,
+    incidents_router,
+    ingest_router,
+    stations_router,
+    drones_router,
+    agent_router,
+):
     app.include_router(router)
 
 

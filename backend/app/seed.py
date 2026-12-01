@@ -1,4 +1,4 @@
-"""Load the demo event, drones, video sessions and zones from config/*.json. Safe to run any number of times.
+"""Load the demo event, drones, video sessions, zones and stations from config/*.json. Safe to run any number of times.
 
 Usage (from backend/):  uv run python -m app.seed [--config ../config/demo-event.json] [--skip-storage]
 """
@@ -12,7 +12,7 @@ from typing import Any
 from sqlmodel import Session, SQLModel
 
 from app.db import get_engine
-from app.models import Drone, Event, EventZone, VideoSession
+from app.models import Drone, Event, EventZone, VideoSession, WatchStation
 from app.seed_config import SeedConfig
 from app.storage import SnapshotStore
 
@@ -84,6 +84,9 @@ def seed(session: Session, config: SeedConfig) -> Counter[str]:
             "capacity": z.capacity,
         }
         stats[f"zone {_upsert(session, EventZone, z.id, values, bump_revision=True)}"] += 1
+    for st in config.stations:
+        values = {"event_id": ev.id, **st.model_dump(exclude={"id"})}
+        stats[f"station {_upsert(session, WatchStation, st.id, values)}"] += 1
 
     session.commit()
     return stats

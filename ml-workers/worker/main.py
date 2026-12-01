@@ -9,6 +9,7 @@ from worker.breach import BreachRule, Zone
 from worker.config import Settings
 from worker.crowd import CrowdRule
 from worker.detector import PersonTracker, model_version
+from worker.pose import PoseFeed
 from worker.publisher import Sender, build_crowding_event, build_event, encode_snapshot
 from worker.sitemap import MapAlignment
 from worker.source import frames
@@ -59,6 +60,9 @@ def run(settings: Settings) -> None:
     rule = BreachRule([z for z in zones if z.id not in crowd_rule.capacities])
     all_zones = zones
     site_map = MapAlignment.from_assignment(assignment)
+    pose_feed = PoseFeed(api, settings.video_session_id) if uses_drone_pose(settings) else None
+    if pose_feed:
+        pose_feed.start()
     version = model_version(settings.model_path)
     sender = Sender(api, settings.alert_log)
     track_base = random.randrange(2**31 // TRACKS_PER_RUN) * TRACKS_PER_RUN
@@ -73,6 +77,7 @@ def run(settings: Settings) -> None:
                 all_zones = clip_zones.active_at(now)
                 rule.zones = [z for z in all_zones if z.id not in crowd_rule.capacities]
             tracks = tracker.track(frame.image)
+            seen = pose_feed.current() if pose_feed else None
             common = {
                 "event_id": assignment["event_id"],
                 "drone_id": assignment["drone_id"],
@@ -82,12 +87,18 @@ def run(settings: Settings) -> None:
                 "model_version": version,
             }
             for breach in rule.update(tracks, w, h, now):
-                where = site_map.project(breach.track.feet(w, h)) if site_map else None
-                event = build_event(breach=breach, track_id=track_base + breach.track.id, map_point=where, **common)
+                feet = breach.track.feet(w, h)
+                where = site_map.project(feet) if site_map else None
+                ground = seen.geo_point(feet, w, h) if seen else None
+                event = build_event(
+                    breach=breach, track_id=track_base + breach.track.id, map_point=where, geo_point=ground, **common
+                )
                 sender.submit(event, encode_snapshot(frame.image, breach))
             for crowding in crowd_rule.update(all_zones, tracks, w, h, now):
-                where = site_map.project(crowding.centre(w, h)) if site_map else None
-                event = build_crowding_event(crowding=crowding, map_point=where, **common)
+                centre = crowding.centre(w, h)
+                where = site_map.project(centre) if site_map else None
+                ground = seen.geo_point(centre, w, h) if seen else None
+                event = build_crowding_event(crowding=crowding, map_point=where, geo_point=ground, **common)
                 sender.submit(event, encode_snapshot(frame.image, crowding))
             if processed % 100 == 0:
                 log.info("%.1f processed fps", processed / (time.monotonic() - started))
@@ -95,8 +106,17 @@ def run(settings: Settings) -> None:
     except KeyboardInterrupt:
         log.info("stopping")
     finally:
+        if pose_feed:
+            pose_feed.stop()
         # A clean end (file mode) waits for every detection; an interrupt or crash waits briefly.
         sender.close(timeout_s=None if finished else 10)
+
+
+def uses_drone_pose(settings: Settings) -> bool:
+    """Only a live drone's own video matches its pose; a replayed file keeps the site map alone."""
+    if settings.use_drone_pose is not None:
+        return settings.use_drone_pose
+    return "://" in settings.video_source_url
 
 
 def load_settings() -> Settings:
@@ -109,6 +129,8 @@ def load_settings() -> Settings:
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    # The pose is polled every second; the sender logs each detection itself.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     try:
         run(load_settings())
     except KeyboardInterrupt:

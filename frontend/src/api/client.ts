@@ -1,4 +1,5 @@
 import type {
+  Drone,
   EventDetails,
   Incident,
   Supervisor,
@@ -71,6 +72,10 @@ export function getMe(token: string) {
 
 export function getEvent(token: string, eventId: string) {
   return json<EventDetails>(`/v1/events/${eventId}`, { token });
+}
+
+export function listDrones(token: string) {
+  return json<Drone[]>("/v1/drones", { token });
 }
 
 export function listNewIncidents(token: string, eventId: string) {

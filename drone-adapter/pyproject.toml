@@ -1,0 +1,23 @@
+[project]
+name = "spotter-drone-adapter"
+version = "0.1.0"
+description = "Spotter drone adapter: registers a drone with the Core API and flies it to the tasks it is given"
+requires-python = ">=3.13"
+dependencies = [
+    "httpx>=0.28",
+    "pydantic-settings>=2.6",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.3", "ruff>=0.8"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

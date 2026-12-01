@@ -11,12 +11,13 @@ This repo is the Demo 1 surface product for CSC491. Docs, diagrams and releases 
 | `backend/` | FastAPI Core API: auth, events and zones, incidents, supervisor decisions | #9, #10 |
 | `ml-workers/` | Detection worker: reads the stream, YOLO + ByteTrack, zone breach rule | #8 |
 | `frontend/` | Supervisor dashboard (React + TypeScript) | #11 |
+| `drone-adapter/` | Drone adapter: registers a DJI drone (via WildBridge), routes its video, flies the tasks it's sent | — |
 | `media/` | Media Gateway (MediaMTX) config and clip replay | #7 |
 | `contracts/` | OpenAPI spec and the detection-event JSON schema | #8, #10 |
 | `config/` | Demo event, drones and zones loaded by the seed script | #6, #9 |
 | `eval/` | Ground-truth labels and the eval harness | #6, #12 |
 
-Folder names follow the TSADS technical spec. Components only talk through `contracts/`: the dashboard and worker call the API, and only the API touches the database and storage.
+Folder names follow the TSADS technical spec. Components only talk through `contracts/`: the dashboard, worker and drone adapter call the API, and only the API touches the database and storage.
 
 ## Run it locally
 

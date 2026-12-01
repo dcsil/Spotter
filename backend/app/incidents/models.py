@@ -29,6 +29,12 @@ def _shape_checks() -> tuple[sa.CheckConstraint, ...]:
             " OR (map_x >= 0 AND map_x <= 1 AND map_y IS NOT NULL AND map_y >= 0 AND map_y <= 1)",
             name="map_point_fraction",
         ),
+        sa.CheckConstraint(
+            "(latitude IS NULL AND longitude IS NULL)"
+            " OR (latitude >= -90 AND latitude <= 90 AND longitude IS NOT NULL AND longitude >= -180"
+            " AND longitude <= 180)",
+            name="geo_point_range",
+        ),
     )
 
 
@@ -69,6 +75,9 @@ class Incident(SQLModel, table=True):
     people_count: int | None = None
     map_x: float | None = None
     map_y: float | None = None
+    # Where it is on the ground, from the drone's pose; null without telemetry (replayed footage).
+    latitude: float | None = None
+    longitude: float | None = None
     first_captured_at: datetime = Field(sa_type=UTCDateTime, nullable=False)
     last_captured_at: datetime = Field(sa_type=UTCDateTime, nullable=False)
     created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime, nullable=False)
@@ -105,6 +114,8 @@ class Detection(SQLModel, table=True):
     people_count: int | None = None
     map_x: float | None = None
     map_y: float | None = None
+    latitude: float | None = None
+    longitude: float | None = None
     model_version: str = Field(max_length=64)
     captured_at: datetime = Field(sa_type=UTCDateTime, nullable=False, index=True)
     inferred_at: datetime = Field(sa_type=UTCDateTime, nullable=False)

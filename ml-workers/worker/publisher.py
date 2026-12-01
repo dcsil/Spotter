@@ -29,6 +29,7 @@ def build_event(
     media_time_s: float | None,
     model_version: str,
     map_point: list[float] | None = None,
+    geo_point: dict | None = None,
 ) -> dict:
     event = _base(event_id, drone_id, video_session_id, breach.zone.id, captured_at, media_time_s, model_version)
     event |= {
@@ -39,6 +40,8 @@ def build_event(
     }
     if map_point is not None:
         event |= {"schema_version": "1.1", "map_point": map_point}
+    if geo_point is not None:
+        event |= {"schema_version": "1.2", "geo_point": geo_point}
     return event
 
 
@@ -52,15 +55,19 @@ def build_crowding_event(
     media_time_s: float | None,
     model_version: str,
     map_point: list[float] | None = None,
+    geo_point: dict | None = None,
 ) -> dict:
     event = _base(event_id, drone_id, video_session_id, crowding.zone.id, captured_at, media_time_s, model_version)
-    return event | {
+    event |= {
         "schema_version": "1.1",
         "type": "crowding",
         "people_count": len(crowding.people),
         "confidence": round(sum(t.confidence for t in crowding.people) / len(crowding.people), 4),
         "map_point": map_point,
     }
+    if geo_point is not None:
+        event |= {"schema_version": "1.2", "geo_point": geo_point}
+    return event
 
 
 def _base(event_id, drone_id, video_session_id, zone_id, captured_at, media_time_s, model_version) -> dict:
