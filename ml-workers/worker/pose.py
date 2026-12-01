@@ -1,0 +1,78 @@
+"""Keeps the drone's latest pose from the Core API, so alerts can be placed on the ground.
+
+Telemetry arrives about once a second and isn't matched to frames: right while the drone hovers, loose while it
+flies or turns (LIMITATIONS.md).
+"""
+
+import logging
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+
+import httpx
+
+from worker.breach import Point
+from worker.camera import Camera, Pose, to_ground
+
+log = logging.getLogger(__name__)
+POLL_S = 1.0
+# An older pose may no longer match the picture, so alerts go without a ground position instead.
+STALE_AFTER_S = 3.0
+
+
+@dataclass(frozen=True)
+class Seen:
+    pose: Pose
+    hfov_deg: float
+
+    def geo_point(self, point: Point, width: int, height: int) -> dict | None:
+        """Where this frame point is on the ground, as the detection's geo_point, or None."""
+        ground = to_ground(self.pose, Camera(self.hfov_deg, width / height), point)
+        if ground is None:
+            return None
+        return {"latitude": round(ground[0], 7), "longitude": round(ground[1], 7)}
+
+
+class PoseFeed:
+    """Polls GET /v1/worker/video-sessions/{id}/pose on a background thread."""
+
+    def __init__(self, api: httpx.Client, video_session_id: str, clock: Callable[[], float] = time.monotonic) -> None:
+        self.api, self.path, self.clock = api, f"/v1/worker/video-sessions/{video_session_id}/pose", clock
+        self._seen: Seen | None = None
+        self._at = float("-inf")
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        self._failing = False
+
+    def start(self) -> None:
+        threading.Thread(target=self._run, name="pose", daemon=True).start()
+
+    def stop(self) -> None:
+        self._stop.set()
+
+    def current(self) -> Seen | None:
+        with self._lock:
+            return self._seen if self.clock() - self._at < STALE_AFTER_S else None
+
+    def poll(self) -> None:
+        body = self.api.get(self.path).raise_for_status().json()
+        telemetry, hfov = body.get("telemetry"), body.get("camera_hfov_deg")
+        pose = Pose.from_telemetry(telemetry) if telemetry else None
+        with self._lock:
+            self._seen = Seen(pose, hfov) if pose and hfov else None
+            self._at = self.clock()
+
+    def _run(self) -> None:
+        while not self._stop.is_set():
+            try:
+                self.poll()
+                if self._failing:
+                    log.info("drone pose is back")
+                self._failing = False
+            except (httpx.HTTPError, ValueError) as e:
+                # Once per outage, not every second.
+                if not self._failing:
+                    log.warning("can't read the drone pose (%s); alerts go without a ground position", e)
+                self._failing = True
+            self._stop.wait(POLL_S)

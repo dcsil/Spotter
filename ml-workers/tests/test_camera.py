@@ -78,9 +78,7 @@ def test_round_trip():
     rng = random.Random(7)
     for _ in range(500):
         # Tilted at least 25 degrees down, so the whole 70 x 43 degree frame is ground.
-        p = Pose(
-            43 + rng.random(), -79 + rng.random(), rng.uniform(5, 120), rng.uniform(0, 360), rng.uniform(-90, -25)
-        )
+        p = Pose(43 + rng.random(), -79 + rng.random(), rng.uniform(5, 120), rng.uniform(0, 360), rng.uniform(-90, -25))
         point = (rng.random(), rng.random())
         ground = to_ground(p, CAM, point)
         assert ground is not None
