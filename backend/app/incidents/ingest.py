@@ -10,6 +10,7 @@ from sqlmodel import Session, col, select
 
 from app.auth.routes import require_worker
 from app.db import get_session
+from app.fleet.tasks import GeoPoint
 from app.incidents.routes import snapshot_store
 from app.models import Detection, EventZone, Incident, VideoSession
 from app.storage import SnapshotStore, snapshot_key
@@ -70,8 +71,22 @@ class DetectionEventV1_1(DetectionEvent):
         return self
 
 
-# The worker's schema_version picks the model, so 1.0 workers keep working unchanged.
-AnyDetectionEvent = TypeAdapter(Annotated[DetectionEvent | DetectionEventV1_1, Field(discriminator="schema_version")])
+class DetectionEventV1_2(DetectionEventV1_1):
+    """A zone breach or crowding reported by an ML worker. Published as contracts/detection-event.v1.2.schema.json.
+
+    Additive over 1.1: may carry where it is on the ground, worked out from the drone's pose.
+    """
+
+    schema_version: Literal["1.2"]
+    geo_point: GeoPoint | None = Field(
+        default=None, description="Where it is on the ground; absent or null when the drone's pose isn't known"
+    )
+
+
+# The worker's schema_version picks the model, so older workers keep working unchanged.
+AnyDetectionEvent = TypeAdapter(
+    Annotated[DetectionEvent | DetectionEventV1_1 | DetectionEventV1_2, Field(discriminator="schema_version")]
+)
 
 
 class DetectionAccepted(BaseModel):
@@ -98,7 +113,7 @@ def report_detection(
     response: Response,
     session: Annotated[Session, Depends(get_session)],
     store: Annotated[SnapshotStore, Depends(snapshot_store)],
-    detection: Annotated[str, Form(description="DetectionEvent JSON, schema_version 1.0 or 1.1")],
+    detection: Annotated[str, Form(description="DetectionEvent JSON, schema_version 1.0, 1.1 or 1.2")],
     snapshot: Annotated[UploadFile | None, File(description="JPEG of the frame")] = None,
 ) -> DetectionAccepted:
     try:
@@ -136,6 +151,8 @@ def report_detection(
 
     people_count = getattr(det, "people_count", None)
     map_x, map_y = getattr(det, "map_point", None) or (None, None)
+    geo = getattr(det, "geo_point", None)
+    latitude, longitude = (geo.latitude, geo.longitude) if geo else (None, None)
     crowding = det.type == "crowding"
     # A crowd has no track, so it folds by zone alone.
     same = [Incident.zone_id == zone.id, Incident.type == det.type]
@@ -161,6 +178,8 @@ def report_detection(
             people_count=people_count,
             map_x=map_x,
             map_y=map_y,
+            latitude=latitude,
+            longitude=longitude,
             first_captured_at=det.captured_at,
             last_captured_at=det.captured_at,
             evidence_ref=evidence_ref,
@@ -180,6 +199,8 @@ def report_detection(
                 incident.people_count = people_count
             if map_x is not None:
                 incident.map_x, incident.map_y = map_x, map_y
+            if latitude is not None:
+                incident.latitude, incident.longitude = latitude, longitude
             # A crowd snapshot should match the count shown next to it.
             if crowding:
                 incident.evidence_ref = evidence_ref or incident.evidence_ref
@@ -187,9 +208,11 @@ def report_detection(
     session.flush()
     session.add(
         Detection(
-            **det.model_dump(exclude={"bbox", "map_point"}),
+            **det.model_dump(exclude={"bbox", "map_point", "geo_point"}),
             map_x=map_x,
             map_y=map_y,
+            latitude=latitude,
+            longitude=longitude,
             incident_id=incident.id,
             evidence_ref=evidence_ref,
             payload=det.model_dump(mode="json"),

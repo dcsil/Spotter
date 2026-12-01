@@ -210,3 +210,64 @@ def test_seed_loads_stations(session, demo_config):
     station = session.exec(select(WatchStation)).one()
     assert (station.event_id, station.heading_deg, station.gimbal_pitch_deg) == ("evt_demo1", 90, -90)
     assert seed(session, type(demo_config).model_validate(raw))["station unchanged"] == 1
+
+
+WORKER = {"X-Worker-Key": "worker-key"}
+TELEMETRY = {"latitude": 43.6629, "longitude": -79.3957, "altitude_m": 40, "heading_deg": 90, "gimbal_pitch_deg": -90}
+
+
+def pose_of(api, session_id="drone1"):
+    return api.get(f"/v1/worker/video-sessions/{session_id}/pose", headers=WORKER)
+
+
+def test_worker_reads_the_drone_pose(agent_api):
+    register(agent_api)
+    assert pose_of(agent_api).json() == {"telemetry": None, "age_s": None, "camera_hfov_deg": 69.7}
+    beat(agent_api, telemetry=TELEMETRY)
+    body = pose_of(agent_api).json()
+    assert body["camera_hfov_deg"] == 69.7
+    assert 0 <= body["age_s"] < 5
+    assert {k: body["telemetry"][k] for k in TELEMETRY} == TELEMETRY
+
+
+def test_pose_is_null_once_the_drone_goes_quiet(agent_api, session):
+    from datetime import timedelta
+
+    from app.db import utcnow
+    from app.models import Drone
+
+    register(agent_api)
+    beat(agent_api, telemetry=TELEMETRY)
+    drone = session.get(Drone, "drn_01")
+    drone.last_seen_at = utcnow() - timedelta(seconds=6)
+    session.add(drone)
+    session.commit()
+    # Still online, but the worker sees how old the telemetry is.
+    assert pose_of(agent_api).json()["age_s"] == pytest.approx(6, abs=1)
+    drone.last_seen_at = utcnow() - timedelta(seconds=30)
+    session.add(drone)
+    session.commit()
+    assert pose_of(agent_api).json()["telemetry"] is None
+
+
+def test_unconfigured_model_has_no_field_of_view(agent_api, auth):
+    register(agent_api, model="Homebuilt quad")
+    beat(agent_api, telemetry=TELEMETRY)
+    assert pose_of(agent_api).json()["camera_hfov_deg"] is None
+    [drone] = [d for d in agent_api.get("/v1/drones", headers=auth).json() if d["id"] == "drn_01"]
+    assert drone["camera_hfov_deg"] is None
+
+
+def test_drones_list_their_field_of_view(agent_api, auth):
+    register(agent_api)
+    [drone] = [d for d in agent_api.get("/v1/drones", headers=auth).json() if d["id"] == "drn_01"]
+    assert drone["camera_hfov_deg"] == 69.7
+
+
+def test_pose_route_needs_the_worker_key(agent_api):
+    assert agent_api.get("/v1/worker/video-sessions/drone1/pose").status_code == 401
+    # The drone agent's key doesn't read worker routes.
+    assert pose_of(agent_api).status_code == 200
+    wrong_key = {"X-Worker-Key": "agent-key"}
+    assert agent_api.get("/v1/worker/video-sessions/drone1/pose", headers=wrong_key).status_code == 403
+    assert pose_of(agent_api, "nope").status_code == 404

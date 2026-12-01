@@ -136,3 +136,48 @@ def test_crowding_event_has_count_and_no_track():
 
 def test_breach_without_map_point_stays_v1_0():
     assert event()["schema_version"] == "1.0" and "map_point" not in event()
+
+
+SCHEMA_1_2 = json.loads(
+    (Path(__file__).resolve().parents[2] / "contracts" / "detection-event.v1.2.schema.json").read_text()
+)
+GEO = {"latitude": 43.6631, "longitude": -79.3955}
+
+
+@pytest.mark.parametrize("map_point", [None, [0.2, 0.3]])
+def test_breach_with_geo_point_is_v1_2(map_point):
+    e = build_event(
+        breach=BREACH,
+        track_id=7,
+        event_id="evt_demo1",
+        drone_id="drn_01",
+        video_session_id="drone1",
+        captured_at=datetime.now(UTC),
+        media_time_s=None,
+        model_version="yolo11n-bytetrack",
+        map_point=map_point,
+        geo_point=GEO,
+    )
+    assert e["schema_version"] == "1.2" and e["geo_point"] == GEO
+    jsonschema.validate(e, SCHEMA_1_2)
+
+
+@pytest.mark.parametrize("geo_point", [None, GEO])
+def test_crowding_with_and_without_geo_point(geo_point):
+    from worker.crowd import Crowding
+    from worker.publisher import build_crowding_event
+
+    e = build_crowding_event(
+        crowding=Crowding(BREACH.zone, 1, [BREACH.track, BREACH.track]),
+        event_id="evt",
+        drone_id="drn",
+        video_session_id="drone2",
+        captured_at=datetime.now(UTC),
+        media_time_s=None,
+        model_version="topdown-bytetrack",
+        geo_point=geo_point,
+    )
+    assert e["schema_version"] == ("1.2" if geo_point else "1.1")
+    assert ("geo_point" in e) == (geo_point is not None)
+    if geo_point:
+        jsonschema.validate(e, SCHEMA_1_2)

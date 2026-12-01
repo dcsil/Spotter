@@ -305,6 +305,64 @@
         }
       }
     },
+    "/v1/worker/video-sessions/{video_session_id}/pose": {
+      "get": {
+        "tags": [
+          "worker"
+        ],
+        "summary": "Worker Pose",
+        "operationId": "worker_pose_v1_worker_video_sessions__video_session_id__pose_get",
+        "parameters": [
+          {
+            "name": "video_session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Video Session Id"
+            }
+          },
+          {
+            "name": "x-worker-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Worker-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkerPose"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/incidents": {
       "get": {
         "tags": [
@@ -1352,7 +1410,7 @@
           "detection": {
             "type": "string",
             "title": "Detection",
-            "description": "DetectionEvent JSON, schema_version 1.0 or 1.1"
+            "description": "DetectionEvent JSON, schema_version 1.0, 1.1 or 1.2"
           },
           "snapshot": {
             "anyOf": [
@@ -1474,6 +1532,18 @@
               }
             ]
           },
+          "camera_hfov_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera Hfov Deg",
+            "description": "Horizontal field of view of its video; null if not configured"
+          },
           "task": {
             "anyOf": [
               {
@@ -1495,6 +1565,7 @@
           "online",
           "last_seen_at",
           "telemetry",
+          "camera_hfov_deg",
           "task"
         ],
         "title": "DroneOut"
@@ -1544,6 +1615,28 @@
           "zones"
         ],
         "title": "EventOut"
+      },
+      "GeoPoint": {
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude"
+          }
+        },
+        "type": "object",
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "title": "GeoPoint"
       },
       "HTTPValidationError": {
         "properties": {
@@ -1671,6 +1764,17 @@
             "title": "Map Point",
             "description": "Latest [x, y] on the site map, fractions 0..1"
           },
+          "geo_point": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeoPoint"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Latest position on the ground, from the drone's pose"
+          },
           "status": {
             "$ref": "#/components/schemas/IncidentStatus"
           },
@@ -1755,6 +1859,7 @@
           "track_id",
           "people_count",
           "map_point",
+          "geo_point",
           "status",
           "has_snapshot",
           "detection_count",
@@ -2651,6 +2756,53 @@
           "zones"
         ],
         "title": "WorkerAssignment"
+      },
+      "WorkerPose": {
+        "properties": {
+          "telemetry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Telemetry"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Latest telemetry; null while the drone is offline"
+          },
+          "age_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age S",
+            "description": "Seconds since that telemetry arrived; null with no telemetry"
+          },
+          "camera_hfov_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera Hfov Deg",
+            "description": "Horizontal field of view of its video; null if not configured"
+          }
+        },
+        "type": "object",
+        "required": [
+          "telemetry",
+          "age_s",
+          "camera_hfov_deg"
+        ],
+        "title": "WorkerPose",
+        "description": "Where the session's drone is and where its camera points, so the worker can place alerts on the ground."
       },
       "ZoneOut": {
         "properties": {

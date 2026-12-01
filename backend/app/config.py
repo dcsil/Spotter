@@ -1,4 +1,5 @@
 from functools import cache
+from typing import Annotated
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -33,6 +34,10 @@ class Settings(BaseSettings):
     media_whip_url: str = "http://localhost:8889"
     media_rtsp_url: str = "rtsp://localhost:8554"
     cors_origins: list[str] = ["http://localhost:5173"]
+    # Horizontal field of view of each drone model's video, by the model name its adapter registers. Workers place
+    # alerts on the ground only for models listed here. Mini 4 Pro: DJI's 82.1 degree diagonal on a 4:3 sensor,
+    # with 16:9 video keeping the full width; checked with a calibration hover (LIMITATIONS.md).
+    camera_hfov_deg: dict[str, Annotated[float, Field(gt=0, lt=180)]] = {"DJI Mini 4 Pro": 69.7}
 
     @field_validator("database_url", "direct_url", mode="before")
     @classmethod

@@ -13,6 +13,8 @@ export interface Incident {
   people_count?: number | null;
   /** C18: [x, y] as fractions (0..1) of the site map image. */
   map_point?: [number, number] | null;
+  /** Where it is on the ground, from the drone's pose; null without telemetry (replayed footage). */
+  geo_point?: GeoPoint | null;
   status: IncidentStatus;
   has_snapshot: boolean;
   detection_count: number;
@@ -23,6 +25,34 @@ export interface Incident {
   decided_by: string | null;
   decided_at: string | null;
   dismiss_reason: string | null;
+}
+
+export interface GeoPoint {
+  latitude: number;
+  longitude: number;
+}
+
+/** What the drone adapter reports; every field may be missing. Altitude is above takeoff. */
+export interface Telemetry {
+  latitude?: number | null;
+  longitude?: number | null;
+  altitude_m?: number | null;
+  heading_deg?: number | null;
+  gimbal_pitch_deg?: number | null;
+  gimbal_yaw_deg?: number | null;
+  battery_percent?: number | null;
+  manual_override?: boolean | null;
+}
+
+export interface Drone {
+  id: string;
+  name: string;
+  model: string | null;
+  online: boolean;
+  last_seen_at: string | null;
+  telemetry: Telemetry | null;
+  /** Horizontal field of view of its video; null if its model isn't configured. */
+  camera_hfov_deg: number | null;
 }
 
 export interface Zone {

@@ -369,3 +369,61 @@ def test_concurrent_retry_becomes_duplicate(api, session, monkeypatch):
     assert r.json() == {"incident_id": first["incident_id"], "new_incident": False, "duplicate": True}
     assert len(session.exec(select(Incident)).all()) == 1
     assert api.store.get_snapshot(original)[0] == JPEG
+
+
+GEO = {"latitude": 43.6631, "longitude": -79.3955}
+
+
+def test_v1_2_breach_stores_its_ground_position(api, session, auth):
+    r = report(api, schema_version="1.2", map_point=[0.2, 0.3], geo_point=GEO)
+    assert r.status_code == 201
+
+    incident = session.exec(select(Incident)).one()
+    assert (incident.latitude, incident.longitude) == (43.6631, -79.3955)
+    assert (incident.map_x, incident.map_y) == (0.2, 0.3)
+    det = session.exec(select(Detection)).one()
+    assert (det.schema_version, det.latitude, det.longitude) == ("1.2", 43.6631, -79.3955)
+    assert det.payload["geo_point"] == GEO
+    [listed] = api.get("/v1/incidents", headers=auth).json()
+    assert listed["geo_point"] == GEO
+
+
+def test_v1_2_crowding_without_pose_ingests(api, session, auth):
+    r = report_crowding(api, schema_version="1.2", geo_point=None)
+    assert r.status_code == 201
+    incident = session.exec(select(Incident)).one()
+    assert incident.latitude is None and incident.longitude is None
+    [listed] = api.get("/v1/incidents", headers=auth).json()
+    assert listed["geo_point"] is None
+
+
+def test_ground_position_follows_the_latest_capture(api, session):
+    report(api, schema_version="1.2", geo_point=GEO)
+    later = {"latitude": 43.6632, "longitude": -79.3954}
+    report(api, detection_id="det_2", schema_version="1.2", geo_point=later, captured_at="2026-10-20T12:00:10Z")
+    # Arrives last but was captured first: doesn't move the pin back.
+    earlier = {"latitude": 43.6, "longitude": -79.3}
+    report(api, detection_id="det_3", schema_version="1.2", geo_point=earlier, captured_at="2026-10-20T11:59:50Z")
+    # No pose: keeps the last known position.
+    report(api, detection_id="det_4", captured_at="2026-10-20T12:00:20Z")
+
+    incident = session.exec(select(Incident)).one()
+    session.refresh(incident)
+    assert incident.detection_count == 4
+    assert (incident.latitude, incident.longitude) == (43.6632, -79.3954)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        detection(schema_version="1.2", geo_point={"latitude": 91, "longitude": 0}),
+        detection(schema_version="1.2", geo_point={"latitude": 43.6}),
+        detection(schema_version="1.2", geo_point=[43.6, -79.4]),
+        detection(schema_version="1.1", geo_point=GEO),
+    ],
+    ids=["latitude-out-of-range", "no-longitude", "pair-not-object", "v1.1-with-geo-point"],
+)
+def test_bad_v1_2_detection_is_rejected(api, session, body):
+    r = api.post("/v1/detections", data={"detection": json.dumps(body)}, headers=WORKER)
+    assert r.status_code == 422
+    assert session.exec(select(Incident)).first() is None
