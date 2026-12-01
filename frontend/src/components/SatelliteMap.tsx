@@ -37,7 +37,10 @@ export default function SatelliteMap({ drones, incidents, selectedId, onSelect }
     .filter((d) => d.online)
     .map((d) => ({ drone: d, pose: poseOf(d.telemetry) }))
     .filter((d) => d.pose !== null);
-  const pinned = incidents.filter((i) => i.geo_point);
+  // Selected last, so it's drawn on top of earlier alerts at the same spot.
+  const pinned = incidents
+    .filter((i) => i.geo_point)
+    .sort((a, b) => Number(a.id === selectedId) - Number(b.id === selectedId));
   const firstPin = pinned[0]?.geo_point;
   const start: LatLon | null =
     selectedAt ??
@@ -78,7 +81,8 @@ export default function SatelliteMap({ drones, incidents, selectedId, onSelect }
           const isSelected = i.id === selectedId;
           return (
             <CircleMarker
-              key={i.id}
+              // A new key re-adds the layer, and Leaflet stacks layers in the order they're added.
+              key={isSelected ? `${i.id}-selected` : i.id}
               center={[i.geo_point!.latitude, i.geo_point!.longitude]}
               radius={isSelected ? 10 : 7}
               pathOptions={{ color: "#fff", weight: 2, fillColor: pinColour(i, isSelected), fillOpacity: 1 }}

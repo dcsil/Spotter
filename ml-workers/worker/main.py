@@ -123,6 +123,8 @@ def load_settings() -> Settings:
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    # The pose is polled every second; the sender logs each detection itself.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     try:
         run(load_settings())
     except KeyboardInterrupt:
