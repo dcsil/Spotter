@@ -222,10 +222,11 @@ def pose_of(api, session_id="drone1"):
 
 def test_worker_reads_the_drone_pose(agent_api):
     register(agent_api)
-    assert pose_of(agent_api).json() == {"telemetry": None, "camera_hfov_deg": 69.7}
+    assert pose_of(agent_api).json() == {"telemetry": None, "age_s": None, "camera_hfov_deg": 69.7}
     beat(agent_api, telemetry=TELEMETRY)
     body = pose_of(agent_api).json()
     assert body["camera_hfov_deg"] == 69.7
+    assert 0 <= body["age_s"] < 5
     assert {k: body["telemetry"][k] for k in TELEMETRY} == TELEMETRY
 
 
@@ -238,6 +239,11 @@ def test_pose_is_null_once_the_drone_goes_quiet(agent_api, session):
     register(agent_api)
     beat(agent_api, telemetry=TELEMETRY)
     drone = session.get(Drone, "drn_01")
+    drone.last_seen_at = utcnow() - timedelta(seconds=6)
+    session.add(drone)
+    session.commit()
+    # Still online, but the worker sees how old the telemetry is.
+    assert pose_of(agent_api).json()["age_s"] == pytest.approx(6, abs=1)
     drone.last_seen_at = utcnow() - timedelta(seconds=30)
     session.add(drone)
     session.commit()

@@ -1,6 +1,9 @@
+import threading
+
 import httpx
 import pytest
 
+from worker import pose as pose_module
 from worker.camera import _metres
 from worker.pose import STALE_AFTER_S, PoseFeed, Seen
 
@@ -108,3 +111,38 @@ def test_no_geo_point_above_the_horizon():
     pose_feed, _, _ = feed({"telemetry": level, "camera_hfov_deg": 69.7})
     pose_feed.poll()
     assert pose_feed.current().geo_point((0.5, 0.1), 1920, 1080) is None
+
+
+def test_age_at_the_api_counts_towards_stale():
+    # The API still serves the last telemetry for a while after the adapter goes quiet.
+    pose_feed, clock, _ = feed({"telemetry": TELEMETRY, "camera_hfov_deg": 69.7, "age_s": STALE_AFTER_S - 0.5})
+    pose_feed.poll()
+    assert pose_feed.current() is not None
+    clock.now += 0.6
+    assert pose_feed.current() is None
+
+
+def test_odd_reply_does_not_stop_the_feed(monkeypatch):
+    monkeypatch.setattr(pose_module, "POLL_S", 0.01)
+    good = {"telemetry": TELEMETRY, "camera_hfov_deg": 69.7}
+    polled = threading.Event()
+    replies = iter([None, {"telemetry": "n/a", "camera_hfov_deg": 69.7}, good])
+
+    def handler(request):
+        body = next(replies, good)
+        if body is good:
+            polled.set()
+        return httpx.Response(200, json=body)
+
+    api = httpx.Client(base_url="http://api", transport=httpx.MockTransport(handler))
+    pose_feed = PoseFeed(api, "drone1")
+    pose_feed.start()
+    try:
+        assert polled.wait(5)
+        for _ in range(100):
+            if pose_feed.current() is not None:
+                break
+            threading.Event().wait(0.01)
+        assert pose_feed.current() is not None
+    finally:
+        pose_feed.stop()

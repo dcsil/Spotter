@@ -1,4 +1,5 @@
 import pytest
+from pydantic import ValidationError
 
 from app.config import Settings
 
@@ -47,3 +48,10 @@ def test_prisma_pooler_option_is_not_sent_to_psycopg():
         _env_file=None, database_url="postgresql://u:p@db.example:6543/postgres?pgbouncer=true&sslmode=require"
     )
     assert settings.database_url == "postgresql+psycopg://u:p@db.example:6543/postgres?sslmode=require"
+
+
+@pytest.mark.parametrize("hfov", ["0", "-10", "180", "200"])
+def test_impossible_field_of_view_is_refused(monkeypatch, hfov):
+    monkeypatch.setenv("CAMERA_HFOV_DEG", f'{{"DJI Mini 4 Pro": {hfov}}}')
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)

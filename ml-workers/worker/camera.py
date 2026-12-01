@@ -31,7 +31,9 @@ class Pose:
 
         DJI reports gimbal yaw as a compass bearing, not relative to the nose, so it wins over the heading.
         """
-        yaw = t.get("gimbal_yaw_deg", t.get("heading_deg"))
+        yaw = t.get("gimbal_yaw_deg")
+        if yaw is None:
+            yaw = t.get("heading_deg")
         needed = (t.get("latitude"), t.get("longitude"), t.get("altitude_m"), t.get("gimbal_pitch_deg"), yaw)
         if any(v is None for v in needed):
             return None

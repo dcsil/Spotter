@@ -52,6 +52,7 @@ class PoseFeed:
         self._stop.set()
 
     def current(self) -> Seen | None:
+        """The pose, if the drone reported it under STALE_AFTER_S ago (its age at the API, plus since we polled)."""
         with self._lock:
             return self._seen if self.clock() - self._at < STALE_AFTER_S else None
 
@@ -59,9 +60,11 @@ class PoseFeed:
         body = self.api.get(self.path).raise_for_status().json()
         telemetry, hfov = body.get("telemetry"), body.get("camera_hfov_deg")
         pose = Pose.from_telemetry(telemetry) if telemetry else None
+        age = body.get("age_s") or 0.0
         with self._lock:
             self._seen = Seen(pose, hfov) if pose and hfov else None
-            self._at = self.clock()
+            # When the drone reported, on our clock: the API's clock may differ from ours, the age doesn't.
+            self._at = self.clock() - age
 
     def _run(self) -> None:
         while not self._stop.is_set():
@@ -70,8 +73,8 @@ class PoseFeed:
                 if self._failing:
                     log.info("drone pose is back")
                 self._failing = False
-            except (httpx.HTTPError, ValueError) as e:
-                # Once per outage, not every second.
+            except Exception as e:
+                # Any odd reply, not just HTTP errors: the feed must outlive it. Logged once per outage.
                 if not self._failing:
                     log.warning("can't read the drone pose (%s); alerts go without a ground position", e)
                 self._failing = True

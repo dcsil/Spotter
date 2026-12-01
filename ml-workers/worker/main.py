@@ -60,8 +60,7 @@ def run(settings: Settings) -> None:
     rule = BreachRule([z for z in zones if z.id not in crowd_rule.capacities])
     all_zones = zones
     site_map = MapAlignment.from_assignment(assignment)
-    # Only a live stream matches the drone's current pose; replayed files keep the site map alone.
-    pose_feed = PoseFeed(api, settings.video_session_id) if "://" in settings.video_source_url else None
+    pose_feed = PoseFeed(api, settings.video_session_id) if uses_drone_pose(settings) else None
     if pose_feed:
         pose_feed.start()
     version = model_version(settings.model_path)
@@ -111,6 +110,13 @@ def run(settings: Settings) -> None:
             pose_feed.stop()
         # A clean end (file mode) waits for every detection; an interrupt or crash waits briefly.
         sender.close(timeout_s=None if finished else 10)
+
+
+def uses_drone_pose(settings: Settings) -> bool:
+    """Only a live drone's own video matches its pose; a replayed file keeps the site map alone."""
+    if settings.use_drone_pose is not None:
+        return settings.use_drone_pose
+    return "://" in settings.video_source_url
 
 
 def load_settings() -> Settings:

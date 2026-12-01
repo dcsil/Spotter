@@ -1,4 +1,5 @@
 from functools import cache
+from typing import Annotated
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -36,7 +37,7 @@ class Settings(BaseSettings):
     # Horizontal field of view of each drone model's video, by the model name its adapter registers. Workers place
     # alerts on the ground only for models listed here. Mini 4 Pro: DJI's 82.1 degree diagonal on a 4:3 sensor,
     # with 16:9 video keeping the full width; checked with a calibration hover (LIMITATIONS.md).
-    camera_hfov_deg: dict[str, float] = {"DJI Mini 4 Pro": 69.7}
+    camera_hfov_deg: dict[str, Annotated[float, Field(gt=0, lt=180)]] = {"DJI Mini 4 Pro": 69.7}
 
     @field_validator("database_url", "direct_url", mode="before")
     @classmethod

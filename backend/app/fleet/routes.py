@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
 from app.auth.routes import require_worker
-from app.db import get_session
+from app.db import get_session, utcnow
 from app.events.routes import MapAlignmentIn
 from app.fleet.tasks import Telemetry, camera_hfov, is_online
 from app.models import Drone, EventZone, VideoSession
@@ -33,6 +33,7 @@ class WorkerPose(BaseModel):
     """Where the session's drone is and where its camera points, so the worker can place alerts on the ground."""
 
     telemetry: Telemetry | None = Field(description="Latest telemetry; null while the drone is offline")
+    age_s: float | None = Field(description="Seconds since that telemetry arrived; null with no telemetry")
     camera_hfov_deg: float | None = Field(description="Horizontal field of view of its video; null if not configured")
 
 
@@ -63,5 +64,6 @@ def worker_pose(video_session_id: str, session: Annotated[Session, Depends(get_s
     online = drone is not None and drone.telemetry is not None and is_online(drone)
     return WorkerPose(
         telemetry=Telemetry.model_validate(drone.telemetry) if online else None,
+        age_s=round((utcnow() - drone.last_seen_at).total_seconds(), 3) if online else None,
         camera_hfov_deg=camera_hfov(drone.model) if drone else None,
     )

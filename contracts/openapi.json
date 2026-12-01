@@ -2770,6 +2770,18 @@
             ],
             "description": "Latest telemetry; null while the drone is offline"
           },
+          "age_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age S",
+            "description": "Seconds since that telemetry arrived; null with no telemetry"
+          },
           "camera_hfov_deg": {
             "anyOf": [
               {
@@ -2786,6 +2798,7 @@
         "type": "object",
         "required": [
           "telemetry",
+          "age_s",
           "camera_hfov_deg"
         ],
         "title": "WorkerPose",

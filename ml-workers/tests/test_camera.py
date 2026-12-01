@@ -102,3 +102,9 @@ def test_pose_from_telemetry_needs_position_and_tilt(missing):
 def test_pose_from_telemetry_needs_a_yaw():
     t = {"latitude": 43.6, "longitude": -79.4, "altitude_m": 40, "gimbal_pitch_deg": -60}
     assert Pose.from_telemetry(t) is None
+
+
+def test_null_gimbal_yaw_falls_back_to_the_heading():
+    # The API sends every telemetry field, so a missing gimbal yaw arrives as null, not absent.
+    t = {"latitude": 43.6, "longitude": -79.4, "altitude_m": 40, "heading_deg": 10, "gimbal_pitch_deg": -60}
+    assert Pose.from_telemetry(t | {"gimbal_yaw_deg": None}).yaw_deg == 10
