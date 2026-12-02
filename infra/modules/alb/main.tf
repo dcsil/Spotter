@@ -1,22 +1,18 @@
-# Fetch the AWS-managed prefix list for CloudFront origin-facing IP addresses.
-data "aws_ec2_managed_prefix_list" "cloudfront" {
-  name = "com.amazonaws.global.cloudfront.origin-facing"
-}
-
 # Security group for the public Application Load Balancer.
 resource "aws_security_group" "alb" {
   name_prefix = "${var.project}-${var.environment}-alb-"
   description = "Security group for the public Application Load Balancer"
   vpc_id      = var.vpc_id
 
-  # Allow traffic only from CloudFront origin-facing servers (HTTPS on port 443 when cert is set, otherwise HTTP on 80).
-  # CloudFront prefix list has a quota weight of 55 rules, so only one rule can reference it per security group.
+  # The API is public: the on-prem desktop app, worker and drone adapter reach it directly
+  # (there is no CDN in front since the dashboard moved off CloudFront). HTTPS only; the
+  # port-80 listener exists but is unreachable because no ingress rule opens it.
   ingress {
-    description     = "Allow origin traffic from CloudFront servers"
-    from_port       = var.certificate_arn != null ? 443 : 80
-    to_port         = var.certificate_arn != null ? 443 : 80
-    protocol        = "tcp"
-    prefix_list_ids = [data.aws_ec2_managed_prefix_list.cloudfront.id]
+    description = "Allow HTTPS from anywhere; every endpoint needs a token or key"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
   }
 
   # Allow all outbound traffic.

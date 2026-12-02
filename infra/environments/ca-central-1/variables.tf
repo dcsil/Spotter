@@ -35,19 +35,27 @@ variable "github_allowed_subjects" {
   type        = list(string)
 }
 
-variable "custom_domain_name" {
-  description = "Public domain served by CloudFront"
-  type        = string
-}
-
 variable "backend_domain_name" {
-  description = "Domain pointing at the ALB, used as CloudFront's backend origin"
+  description = "Public API domain pointing at the ALB (api.totallynotspying.ca)"
   type        = string
 }
 
-variable "acm_certificate_arn" {
-  description = "ACM certificate in us-east-1 for the CloudFront domain"
+variable "cors_origins" {
+  description = "Browser origins the API accepts; the desktop app may not send one at all"
+  type        = list(string)
+  default     = ["http://localhost:5173"]
+}
+
+variable "media_whip_url" {
+  description = "Where drone adapters publish video (WHIP). MediaMTX is on-prem, so this is informational: adapters print their own guidance and workers use their own VIDEO_SOURCE_URL."
   type        = string
+  default     = "http://localhost:8889"
+}
+
+variable "media_rtsp_url" {
+  description = "Where video is read back (RTSP). Informational like media_whip_url; the media gateway is on-prem."
+  type        = string
+  default     = "rtsp://localhost:8554"
 }
 
 variable "alb_certificate_arn" {
@@ -95,6 +103,12 @@ variable "supabase_publishable_key" {
 
 variable "worker_api_key" {
   description = "Shared key the ML worker sends as X-Worker-Key"
+  type        = string
+  sensitive   = true
+}
+
+variable "drone_agent_key" {
+  description = "Shared key drone adapters send as X-Agent-Key"
   type        = string
   sensitive   = true
 }
