@@ -3,8 +3,6 @@ data "aws_caller_identity" "current" {}
 locals {
   name       = "${var.project}-${var.environment}"
   account_id = data.aws_caller_identity.current.account_id
-  # Browsers and the worker reach the API through CloudFront on the public domain.
-  public_origins = ["https://${var.custom_domain_name}", "https://www.${var.custom_domain_name}"]
 }
 
 module "vpc" {
@@ -38,7 +36,8 @@ module "ecs" {
     SUPABASE_URL      = var.supabase_url
     SUPABASE_JWKS_URL = var.supabase_jwks_url
     SUPERVISOR_EMAIL  = var.supervisor_email
-    CORS_ORIGINS      = jsonencode(local.public_origins)
+    # The dashboard runs on-prem as a desktop app; these are the browser origins it may call from.
+    CORS_ORIGINS = jsonencode(var.cors_origins)
     # Blank endpoint means AWS S3; credentials come from the task role.
     S3_ENDPOINT_URL = ""
     S3_REGION       = var.region
@@ -46,14 +45,30 @@ module "ecs" {
   }
 }
 
-module "cloudfront_s3" {
-  source              = "../../modules/cloudfront_s3"
-  project             = var.project
-  environment         = var.environment
-  alb_dns_name        = module.alb.alb_dns_name
-  custom_domain_name  = var.custom_domain_name
-  acm_certificate_arn = var.acm_certificate_arn
-  backend_domain_name = var.backend_domain_name
+# The dashboard moved off CloudFront and runs on-prem, so the CDN and its wiring are gone.
+# The old frontend bucket is kept (with its files) but serves nothing; nothing reads it.
+moved {
+  from = module.cloudfront_s3.aws_s3_bucket.frontend
+  to   = aws_s3_bucket.frontend
+}
+
+moved {
+  from = module.cloudfront_s3.aws_s3_bucket_public_access_block.frontend
+  to   = aws_s3_bucket_public_access_block.frontend
+}
+
+resource "aws_s3_bucket" "frontend" {
+  bucket_prefix = "${var.project}-${var.environment}-frontend-"
+  force_destroy = true
+}
+
+resource "aws_s3_bucket_public_access_block" "frontend" {
+  bucket = aws_s3_bucket.frontend.id
+
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
 }
 
 # Backend secrets. Values come from TF_VAR_* in CI, never from committed files.
@@ -63,11 +78,12 @@ locals {
     DIRECT_URL               = var.direct_url
     SUPABASE_PUBLISHABLE_KEY = var.supabase_publishable_key
     WORKER_API_KEY           = var.worker_api_key
+    DRONE_AGENT_KEY          = var.drone_agent_key
   }
 }
 
 resource "aws_secretsmanager_secret" "backend" {
-  for_each                = toset(["DATABASE_URL", "DIRECT_URL", "SUPABASE_PUBLISHABLE_KEY", "WORKER_API_KEY"])
+  for_each                = toset(["DATABASE_URL", "DIRECT_URL", "SUPABASE_PUBLISHABLE_KEY", "WORKER_API_KEY", "DRONE_AGENT_KEY"])
   name                    = "${var.project}/${var.environment}/${lower(replace(each.key, "_", "-"))}"
   recovery_window_in_days = 0
 }

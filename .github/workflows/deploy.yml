@@ -21,6 +21,7 @@ env:
   TF_VAR_direct_url: ${{ secrets.DIRECT_URL }}
   TF_VAR_supabase_publishable_key: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
   TF_VAR_worker_api_key: ${{ secrets.WORKER_API_KEY }}
+  TF_VAR_drone_agent_key: ${{ secrets.DRONE_AGENT_KEY }}
   TF_VAR_supabase_url: ${{ vars.SUPABASE_URL }}
   TF_VAR_supabase_jwks_url: ${{ vars.SUPABASE_JWKS_URL }}
   TF_VAR_supervisor_email: ${{ vars.SUPERVISOR_EMAIL }}
@@ -51,13 +52,11 @@ jobs:
       id-token: write
       contents: read
     outputs:
-      custom_domain: ${{ steps.out.outputs.custom_domain }}
-      cloudfront_domain: ${{ steps.out.outputs.cloudfront_domain }}
+      alb_dns_name: ${{ steps.out.outputs.alb_dns_name }}
+      api_url: ${{ steps.out.outputs.api_url }}
       ecr_repository_url: ${{ steps.out.outputs.ecr_repository_url }}
       ecs_cluster: ${{ steps.out.outputs.ecs_cluster }}
       ecs_service: ${{ steps.out.outputs.ecs_service }}
-      s3_bucket_name: ${{ steps.out.outputs.s3_bucket_name }}
-      distribution_id: ${{ steps.out.outputs.distribution_id }}
     steps:
       - uses: actions/checkout@v4
       - uses: aws-actions/configure-aws-credentials@v4
@@ -77,13 +76,11 @@ jobs:
         working-directory: ${{ env.TF_DIR }}
         run: |
           {
-            echo "custom_domain=$(terraform output -raw custom_domain_name)"
-            echo "cloudfront_domain=$(terraform output -raw cloudfront_domain_name)"
+            echo "alb_dns_name=$(terraform output -raw alb_dns_name)"
+            echo "api_url=$(terraform output -raw api_url)"
             echo "ecr_repository_url=$(terraform output -raw ecr_repository_url)"
             echo "ecs_cluster=$(terraform output -raw ecs_cluster_name)"
             echo "ecs_service=$(terraform output -raw ecs_service_name)"
-            echo "s3_bucket_name=$(terraform output -raw s3_bucket_name)"
-            echo "distribution_id=$(terraform output -raw distribution_id)"
           } >> "$GITHUB_OUTPUT"
 
   backend-image:
@@ -136,56 +133,24 @@ jobs:
             --cluster "${{ needs.infrastructure.outputs.ecs_cluster }}" \
             --services "${{ needs.infrastructure.outputs.ecs_service }}"
 
-  frontend:
-    needs: infrastructure
-    runs-on: ubuntu-latest
-    permissions:
-      id-token: write
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-      - uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-          aws-region: ${{ env.AWS_REGION }}
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Build
-        working-directory: frontend
-        env:
-          # The API is served from the same domain through CloudFront (/v1/*, /health).
-          VITE_API_URL: https://${{ needs.infrastructure.outputs.custom_domain }}
-        run: |
-          npm ci
-          npm run build
-      - name: Upload and invalidate the CDN cache
-        env:
-          BUCKET: ${{ needs.infrastructure.outputs.s3_bucket_name }}
-          DISTRIBUTION: ${{ needs.infrastructure.outputs.distribution_id }}
-        run: |
-          aws s3 sync frontend/dist/ "s3://$BUCKET/" --delete
-          aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION" --paths "/*"
-
   smoke-test:
-    needs: [infrastructure, backend-rollout, frontend]
+    needs: [infrastructure, backend-rollout]
     runs-on: ubuntu-latest
     steps:
-      - name: Dashboard and API answer through CloudFront
+      - name: The API answers at the public domain, even before DNS catches up
         env:
-          CLOUDFRONT: ${{ needs.infrastructure.outputs.cloudfront_domain }}
-          DOMAIN: ${{ needs.infrastructure.outputs.custom_domain }}
+          API: ${{ needs.infrastructure.outputs.api_url }}
+          ALB: ${{ needs.infrastructure.outputs.alb_dns_name }}
         run: |
-          get() { curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 10 "$1"; }
-          get "https://$CLOUDFRONT/" > /dev/null
-          get "https://$CLOUDFRONT/health"
-          # 401 without a login proves /v1/* reaches the API rather than the frontend bucket.
-          code=$(curl --silent --output /dev/null --write-out '%{http_code}' "https://$CLOUDFRONT/v1/auth/me")
+          get() { curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 10 "$@"; }
+          host=$(echo "$API" | sed 's|https://||')
+          ip=$(dig +short "$ALB" | head -1)
+          # --resolve hits the ALB directly with the right TLS name, so this works before DNS is pointed.
+          get --resolve "$host:443:$ip" "$API/health"
+          code=$(curl --silent --output /dev/null --write-out '%{http_code}' --resolve "$host:443:$ip" "$API/v1/auth/me")
           [ "$code" = 401 ] || { echo "::error::/v1/auth/me returned $code, expected 401"; exit 1; }
-          if getent hosts "$DOMAIN" > /dev/null; then
-            get "https://$DOMAIN/health"
+          if getent hosts "$host" > /dev/null; then
+            get "$API/health"
           else
-            echo "::warning::$DOMAIN does not resolve yet. Point it at $CLOUDFRONT."
+            echo "::warning::$host does not resolve yet. Point it (CNAME, DNS-only) at $ALB."
           fi

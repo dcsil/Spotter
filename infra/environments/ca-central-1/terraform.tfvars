@@ -14,9 +14,8 @@ github_allowed_subjects = [
   "repo:dcsil/Spotter:ref:refs/tags/v*",
 ]
 
-custom_domain_name  = "totallynotspying.ca"
 backend_domain_name = "api.totallynotspying.ca"
-acm_certificate_arn = "arn:aws:acm:us-east-1:431636668605:certificate/7ba5cd5b-1cd9-4ed3-a061-3a3cb38c657a"
 alb_certificate_arn = "arn:aws:acm:ca-central-1:431636668605:certificate/f0f8dbba-323b-4e6e-8fc3-83c61e0f0262"
+cors_origins        = ["http://localhost:5173"]
 
 snapshot_retention_days = 30
