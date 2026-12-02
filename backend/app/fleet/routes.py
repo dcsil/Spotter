@@ -2,10 +2,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from app.auth.routes import require_worker
 from app.db import get_session, utcnow
+from app.events.geo import GeoPoint
 from app.events.routes import MapAlignmentIn
 from app.fleet.tasks import Telemetry, camera_hfov, is_online
 from app.models import Drone, EventZone, VideoSession
@@ -16,8 +17,10 @@ router = APIRouter(prefix="/v1/worker", tags=["worker"], dependencies=[Depends(r
 class WatchedZone(BaseModel):
     id: str
     name: str
-    polygon: list[list[float]]
+    polygon: list[list[float]] | None = Field(description="Frame fractions; null for a zone drawn on the map")
+    geo_polygon: list[GeoPoint] | None = Field(description="Corners on the ground; null for a frame-only zone")
     capacity: int | None = Field(description="Set means count this zone for crowding instead of breaches")
+    revision: int = Field(description="Goes up when the zone's outline, type or capacity changes")
 
 
 class WorkerAssignment(BaseModel):
@@ -47,7 +50,11 @@ def _session_or_404(session: Session, video_session_id: str) -> VideoSession:
 @router.get("/video-sessions/{video_session_id}", response_model=WorkerAssignment)
 def worker_assignment(video_session_id: str, session: Annotated[Session, Depends(get_session)]) -> WorkerAssignment:
     vs = _session_or_404(session, video_session_id)
-    zones = session.exec(select(EventZone).where(EventZone.video_session_id == vs.id).order_by(EventZone.id)).all()
+    zones = session.exec(
+        select(EventZone)
+        .where(EventZone.video_session_id == vs.id, col(EventZone.deleted_at).is_(None))
+        .order_by(EventZone.id)
+    ).all()
     return WorkerAssignment(
         video_session_id=vs.id,
         event_id=vs.event_id,

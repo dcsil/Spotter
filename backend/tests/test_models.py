@@ -148,6 +148,21 @@ def test_negative_capacity_rejected(session, zone):
         session.commit()
 
 
+def test_zone_needs_a_frame_or_ground_outline(session, zone):
+    from app.models import EventZone
+
+    row = session.get(EventZone, zone.id)
+    row.geo_polygon = [{"latitude": 1.0, "longitude": 2.0}] * 3
+    row.polygon = row.pin_x = row.pin_y = None
+    session.commit()  # a map-only zone is fine
+    session.refresh(row)
+    assert row.polygon is None and len(row.geo_polygon) == 3
+
+    row.geo_polygon = None
+    with pytest.raises(IntegrityError):
+        session.commit()
+
+
 def test_dismissed_incident_with_reason_is_valid(session, zone):
     session.add(
         _incident(

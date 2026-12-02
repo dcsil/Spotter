@@ -247,6 +247,188 @@
         }
       }
     },
+    "/v1/events/{event_id}/zones": {
+      "post": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Create Zone",
+        "description": "Draw a new zone on the ground. The worker picks it up within a few seconds.",
+        "operationId": "create_zone_v1_events__event_id__zones_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ZoneCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZoneOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event or video session not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/events/{event_id}/zones/{zone_id}": {
+      "put": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Update Zone",
+        "description": "Change a zone. Its revision goes up when the outline, type or capacity changes, not for a rename.",
+        "operationId": "update_zone_v1_events__event_id__zones__zone_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Event Id"
+            }
+          },
+          {
+            "name": "zone_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Zone Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ZoneIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZoneOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Zone not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Delete Zone",
+        "description": "The worker stops watching it. Alerts it already raised stay, since they point at the zone.",
+        "operationId": "delete_zone_v1_events__event_id__zones__zone_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Event Id"
+            }
+          },
+          {
+            "name": "zone_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Zone Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Zone not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/worker/video-sessions/{video_session_id}": {
       "get": {
         "tags": [
@@ -1616,7 +1798,7 @@
         ],
         "title": "EventOut"
       },
-      "GeoPoint": {
+      "GeoPoint-Input": {
         "properties": {
           "latitude": {
             "type": "number",
@@ -1631,6 +1813,7 @@
             "title": "Longitude"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "latitude",
@@ -1767,7 +1950,7 @@
           "geo_point": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/GeoPoint"
+                "$ref": "#/components/schemas/app__fleet__tasks__GeoPoint"
               },
               {
                 "type": "null"
@@ -2685,14 +2868,37 @@
             "title": "Name"
           },
           "polygon": {
-            "items": {
-              "items": {
-                "type": "number"
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
               },
-              "type": "array"
-            },
-            "type": "array",
-            "title": "Polygon"
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Polygon",
+            "description": "Frame fractions; null for a zone drawn on the map"
+          },
+          "geo_polygon": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/app__events__geo__GeoPoint"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Geo Polygon",
+            "description": "Corners on the ground; null for a frame-only zone"
           },
           "capacity": {
             "anyOf": [
@@ -2705,6 +2911,11 @@
             ],
             "title": "Capacity",
             "description": "Set means count this zone for crowding instead of breaches"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision",
+            "description": "Goes up when the zone's outline, type or capacity changes"
           }
         },
         "type": "object",
@@ -2712,7 +2923,9 @@
           "id",
           "name",
           "polygon",
-          "capacity"
+          "geo_polygon",
+          "capacity",
+          "revision"
         ],
         "title": "WatchedZone"
       },
@@ -2804,6 +3017,101 @@
         "title": "WorkerPose",
         "description": "Where the session's drone is and where its camera points, so the worker can place alerts on the ground."
       },
+      "ZoneCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ZoneType"
+          },
+          "capacity": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity",
+            "description": "People allowed. Set makes it a crowd zone instead of a breach zone"
+          },
+          "geo_polygon": {
+            "items": {
+              "$ref": "#/components/schemas/GeoPoint-Input"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 3,
+            "title": "Geo Polygon",
+            "description": "Corners on the ground, at least 3, edges must not cross"
+          },
+          "video_session_id": {
+            "type": "string",
+            "title": "Video Session Id",
+            "description": "The camera stream that watches this zone"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "type",
+          "geo_polygon",
+          "video_session_id"
+        ],
+        "title": "ZoneCreate"
+      },
+      "ZoneIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ZoneType"
+          },
+          "capacity": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity",
+            "description": "People allowed. Set makes it a crowd zone instead of a breach zone"
+          },
+          "geo_polygon": {
+            "items": {
+              "$ref": "#/components/schemas/GeoPoint-Input"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 3,
+            "title": "Geo Polygon",
+            "description": "Corners on the ground, at least 3, edges must not cross"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "type",
+          "geo_polygon"
+        ],
+        "title": "ZoneIn",
+        "description": "What a supervisor sets on a zone drawn on the map."
+      },
       "ZoneOut": {
         "properties": {
           "id": {
@@ -2822,21 +3130,58 @@
             "title": "Video Session Id"
           },
           "polygon": {
-            "items": {
-              "items": {
-                "type": "number"
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
               },
-              "type": "array"
-            },
-            "type": "array",
-            "title": "Polygon"
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Polygon",
+            "description": "Frame fractions; null for a zone drawn on the map"
+          },
+          "geo_polygon": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/app__events__geo__GeoPoint"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Geo Polygon",
+            "description": "Corners on the ground; null for a frame-only zone"
           },
           "pin_x": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Pin X"
           },
           "pin_y": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Pin Y"
           },
           "capacity": {
@@ -2849,6 +3194,11 @@
               }
             ],
             "title": "Capacity"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision",
+            "description": "Goes up when the zone's outline, type or capacity changes"
           }
         },
         "type": "object",
@@ -2858,9 +3208,11 @@
           "type",
           "video_session_id",
           "polygon",
+          "geo_polygon",
           "pin_x",
           "pin_y",
-          "capacity"
+          "capacity",
+          "revision"
         ],
         "title": "ZoneOut"
       },
@@ -2872,6 +3224,51 @@
           "landing"
         ],
         "title": "ZoneType"
+      },
+      "app__events__geo__GeoPoint": {
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "title": "GeoPoint"
+      },
+      "app__fleet__tasks__GeoPoint": {
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude"
+          }
+        },
+        "type": "object",
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "title": "GeoPoint"
       }
     },
     "securitySchemes": {
