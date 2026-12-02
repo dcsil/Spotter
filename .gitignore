@@ -5,6 +5,8 @@
 
 # Footage and data: never committed.
 data/
+# Local test footage and its DJI telemetry (.SRT/.LRF).
+Walmart Drone footage*/
 ml-workers/runs/
 *.mp4
 *.mov
