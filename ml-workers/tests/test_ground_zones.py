@@ -13,11 +13,11 @@ from worker.zone_feed import ZoneFeed, ZoneSet, apply_zones
 LAT, LON = 43.6629, -79.3957
 M_LAT, M_LON = 1 / 111_195, 1 / (111_195 * 0.7234)  # degrees per metre here
 W, H = 1000, 1000
-SPAN_M = 55.8  # ground width of the frame for a camera 40 m up looking straight down (69.7 deg)
+SPAN_M = 50.0  # ground width of the frame for a camera 40 m up looking straight down (64 deg, the Mini 4 Pro)
 
 
 def seen(yaw=0.0, lat=LAT, lon=LON):
-    return Seen(Pose(lat, lon, 40.0, yaw, -90.0), 69.7)
+    return Seen(Pose(lat, lon, 40.0, yaw, -90.0), 64.0)
 
 
 def square(north_m=0.0, east_m=0.0, half_m=5.0):
@@ -69,7 +69,7 @@ def test_a_ground_zone_with_no_pose_is_not_watched_but_a_frame_zone_still_is():
 
 
 def test_the_horizon_is_not_in_a_ground_zone():
-    looking_out = Seen(Pose(LAT, LON, 40.0, 0.0, 0.0), 69.7)
+    looking_out = Seen(Pose(LAT, LON, 40.0, 0.0, 0.0), 64.0)
     assert zone(square()).contains((0.5, 0.5), looking_out, W, H) is False
 
 
