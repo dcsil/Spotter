@@ -188,3 +188,14 @@ def test_seeding_again_does_not_undo_a_ground_outline(api, auth, session, demo_c
     session.expire_all()
     assert session.get(EventZone, zone_id).geo_polygon == SQUARE
     assert session.get(EventZone, "zone_crowd_1").geo_polygon == SQUARE
+
+
+def test_browser_may_delete_a_zone_from_the_dashboard_origin(api):
+    """The dashboard removes zones with DELETE; without it in CORS the browser blocks the call."""
+    r = api.options(
+        "/v1/events/evt_demo1/zones/zone_x",
+        headers={"Origin": "http://localhost:5173", "Access-Control-Request-Method": "DELETE"},
+    )
+    assert r.status_code == 200
+    assert "DELETE" in r.headers["access-control-allow-methods"]
+    assert r.headers["access-control-allow-origin"] == "http://localhost:5173"

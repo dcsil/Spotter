@@ -63,6 +63,7 @@ The contracts are `contracts/openapi.json`, `contracts/detection-event.v1.schema
   - `null` when neither exists
 - `GET /v1/worker/video-sessions/{id}` returns the zones with their `capacity` and `map: {frame_points, map_points}` (or `null`). The worker builds a projection from the 4 landmark pairs and sends each alert's `map_point`.
 - Incidents return `video_session_id`, so the dashboard knows which map a `map_point` is on.
+- Zone editing is a browser call, so the dashboard's origin must be in `CORS_ORIGINS` (terraform variable `cors_origins` in `infra/environments/ca-central-1`; the default is the local Vite server, `http://localhost:5173`). `DELETE` is allowed there. The desktop app's own origin is not set anywhere in this repo: add it before pointing the app at the deployed API, and redeploy the API for the zone routes to exist.
 - Supervisors manage ground zones with `POST /v1/events/{event_id}/zones`, `PUT` and `DELETE /v1/events/{event_id}/zones/{zone_id}` (supervisor token). Outlines have 3 to 100 corners, must not cross themselves and must cover at least 1 m2; a bad one is a 422 that says why. The worker polls `GET /v1/worker/video-sessions/{id}` about every 2 s, which now carries `geo_polygon` and `revision`.
 - A zone with a `capacity` is counted for crowding. The worker then skips breach alerts in that zone.
 
