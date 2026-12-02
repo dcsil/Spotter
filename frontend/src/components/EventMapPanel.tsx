@@ -29,7 +29,13 @@ export default function EventMapPanel({ token, event, drones, incidents, selecte
   if (selected?.geo_point || (!selected?.map_point && droneLive)) {
     return (
       <section className="panel" aria-label="Event map">
-        <SatelliteMap drones={eventDrones} incidents={incidents} selectedId={selectedId} onSelect={onSelect} />
+        <SatelliteMap
+          drones={eventDrones}
+          incidents={incidents}
+          zones={event?.zones}
+          selectedId={selectedId}
+          onSelect={onSelect}
+        />
       </section>
     );
   }
@@ -85,7 +91,7 @@ function SiteMap({ token, event, incidents, selectedId, onSelect }: Omit<Props, 
               />
             );
           })}
-        {selected && !selected.map_point && selectedZone && (
+        {selected && !selected.map_point && selectedZone && selectedZone.pin_x != null && selectedZone.pin_y != null && (
           <span
             className="pin"
             title={selectedZone.name}

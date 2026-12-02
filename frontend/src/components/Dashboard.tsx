@@ -10,6 +10,7 @@ import EventMapPanel from "./EventMapPanel";
 import IncidentDetail from "./IncidentDetail";
 import IncidentList from "./IncidentList";
 import LiveFeed from "./LiveFeed";
+import ZonesPanel from "./ZonesPanel";
 
 const eventId = import.meta.env.VITE_EVENT_ID ?? "evt_demo1";
 
@@ -22,6 +23,7 @@ export default function Dashboard({ token }: { token: string }) {
   const [eventError, setEventError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [alertsOpen, setAlertsOpen] = useState(false);
+  const [zonesOpen, setZonesOpen] = useState(false);
   const seenAlertIds = useRef<Set<string> | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -40,6 +42,8 @@ export default function Dashboard({ token }: { token: string }) {
       cancelled = true;
     };
   }, [token]);
+
+  const reloadEvent = async () => setEvent(await getEvent(token, eventId));
 
   const incidents = poll.incidents;
   const selected = incidents.find((i) => i.id === selectedId) ?? null;
@@ -71,6 +75,9 @@ export default function Dashboard({ token }: { token: string }) {
           <span className="live-pill" aria-live="polite">
             Live
           </span>
+          <button type="button" aria-pressed={zonesOpen} disabled={!event} onClick={() => setZonesOpen((o) => !o)}>
+            Zones
+          </button>
           <span>{supervisor?.name}</span>
           <button type="button" onClick={logout}>
             Sign out
@@ -82,7 +89,16 @@ export default function Dashboard({ token }: { token: string }) {
       {eventError && <p className="error banner">Event details unavailable ({eventError}).</p>}
 
       <div className="dash-body">
-        <LiveFeed videoRef={videoRef} />
+        <LiveFeed videoRef={videoRef} streamPath={event?.video_sessions[0]?.stream_path} />
+        {zonesOpen && event && (
+          <ZonesPanel
+            token={token}
+            event={event}
+            drones={drones}
+            onChanged={reloadEvent}
+            onClose={() => setZonesOpen(false)}
+          />
+        )}
         <GlassSurface
           className={`alert-rail${alertsOpen ? "" : " is-collapsed"}`}
           width={alertsOpen ? "20%" : "auto"}

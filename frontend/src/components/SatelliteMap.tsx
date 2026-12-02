@@ -1,8 +1,10 @@
 import "leaflet/dist/leaflet.css";
+import L from "leaflet";
 import { Fragment, useEffect, useRef } from "react";
-import { CircleMarker, MapContainer, Polygon, TileLayer, Tooltip, useMap } from "react-leaflet";
-import type { Drone, Incident } from "../api/types";
+import { CircleMarker, MapContainer, Marker, Polygon, Polyline, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
+import type { Drone, Incident, Zone } from "../api/types";
 import { footprint, type LatLon, poseOf } from "../map/camera";
+import { addCorner, moveCorner, removeCorner, type ZoneDraft } from "../map/zoneDraft";
 
 const ESRI_TILES = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
 const ESRI_ATTRIBUTION =
@@ -13,6 +15,24 @@ interface Props {
   incidents: Incident[];
   selectedId: string | null;
   onSelect: (id: string) => void;
+  /** Saved zones, drawn on the ground: crowd zones (with a capacity) blue, the others red. */
+  zones?: Zone[];
+  /** Set while a zone is being drawn or edited: clicks add corners, corners drag, a click on a corner removes it. */
+  draft?: ZoneDraft | null;
+  onDraftChange?: (draft: ZoneDraft) => void;
+  /** Where to open when there's no drone or alert to show. */
+  centre?: LatLon | null;
+}
+
+const zoneColour = (z: Zone) => (z.capacity == null ? "#ef4444" : "#3b82f6");
+
+const cornerIcon = L.divIcon({ className: "zone-corner", iconSize: [16, 16], iconAnchor: [8, 8] });
+
+function ClickToAddCorner({ draft, onChange }: { draft: ZoneDraft; onChange: (d: ZoneDraft) => void }) {
+  useMapEvents({
+    click: (e) => onChange(addCorner(draft, [e.latlng.lat, e.latlng.lng])),
+  });
+  return null;
 }
 
 const pinColour = (i: Incident, selected: boolean) =>
@@ -30,7 +50,7 @@ function FollowSelection({ id, target }: { id: string | null; target: LatLon | n
   return null;
 }
 
-export default function SatelliteMap({ drones, incidents, selectedId, onSelect }: Props) {
+export default function SatelliteMap({ drones, incidents, selectedId, onSelect, zones = [], draft = null, onDraftChange, centre = null }: Props) {
   const selected = incidents.find((i) => i.id === selectedId) ?? null;
   const selectedAt: LatLon | null = selected?.geo_point
     ? [selected.geo_point.latitude, selected.geo_point.longitude]
@@ -47,15 +67,54 @@ export default function SatelliteMap({ drones, incidents, selectedId, onSelect }
   const start: LatLon | null =
     selectedAt ??
     (flying[0]?.pose ? [flying[0].pose.latitude, flying[0].pose.longitude] : null) ??
-    (firstPin ? [firstPin.latitude, firstPin.longitude] : null);
+    (firstPin ? [firstPin.latitude, firstPin.longitude] : null) ??
+    centre;
 
   if (!start) return <p className="hint map-status">Waiting for the drone's position…</p>;
+  const drawn = zones.filter((z) => z.geo_polygon && z.id !== draft?.zoneId);
 
   return (
     <>
       <MapContainer className="satellite-map" center={start} zoom={18} maxZoom={21} scrollWheelZoom>
         <TileLayer url={ESRI_TILES} attribution={ESRI_ATTRIBUTION} maxNativeZoom={19} maxZoom={21} />
         <FollowSelection id={selectedId} target={selectedAt} />
+        {drawn.map((z) => (
+          <Polygon
+            key={`${z.id}-${z.revision}`}
+            positions={z.geo_polygon!.map((p): LatLon => [p.latitude, p.longitude])}
+            pathOptions={{ color: zoneColour(z), weight: 2, fillOpacity: 0.18 }}
+            interactive={false}
+          />
+        ))}
+        {draft && onDraftChange && (
+          <>
+            <ClickToAddCorner draft={draft} onChange={onDraftChange} />
+            {draft.corners.length >= 3 ? (
+              <Polygon positions={draft.corners} pathOptions={{ color: "#facc15", weight: 2, fillOpacity: 0.2 }} interactive={false} />
+            ) : (
+              <Polyline positions={draft.corners} pathOptions={{ color: "#facc15", weight: 2 }} interactive={false} />
+            )}
+            {draft.corners.map((c, i) => (
+              <Marker
+                // Index keys: a dragged corner keeps its marker, a removed one shifts the rest down.
+                key={`${draft.corners.length}-${i}`}
+                position={c}
+                icon={cornerIcon}
+                draggable
+                eventHandlers={{
+                  dragend: (e) => {
+                    const at = (e.target as L.Marker).getLatLng();
+                    onDraftChange(moveCorner(draft, i, [at.lat, at.lng]));
+                  },
+                  click: (e) => {
+                    L.DomEvent.stopPropagation(e);
+                    onDraftChange(removeCorner(draft, i));
+                  },
+                }}
+              />
+            ))}
+          </>
+        )}
         {flying.map(({ drone, pose }) => {
           const outline = drone.camera_hfov_deg ? footprint(pose!, drone.camera_hfov_deg) : null;
           return (

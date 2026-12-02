@@ -2,8 +2,11 @@ import type {
   Drone,
   EventDetails,
   Incident,
+  Station,
   Supervisor,
   TokenResponse,
+  Zone,
+  ZoneInput,
 } from "./types";
 
 const apiUrl = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
@@ -72,6 +75,26 @@ export function getMe(token: string) {
 
 export function getEvent(token: string, eventId: string) {
   return json<EventDetails>(`/v1/events/${eventId}`, { token });
+}
+
+export function listStations(token: string, eventId: string) {
+  return json<Station[]>(`/v1/events/${eventId}/stations`, { token });
+}
+
+export function createZone(token: string, eventId: string, videoSessionId: string, zone: ZoneInput) {
+  return json<Zone>(`/v1/events/${eventId}/zones`, {
+    token,
+    method: "POST",
+    body: { ...zone, video_session_id: videoSessionId },
+  });
+}
+
+export function updateZone(token: string, eventId: string, zoneId: string, zone: ZoneInput) {
+  return json<Zone>(`/v1/events/${eventId}/zones/${zoneId}`, { token, method: "PUT", body: zone });
+}
+
+export async function deleteZone(token: string, eventId: string, zoneId: string) {
+  await request(`/v1/events/${eventId}/zones/${zoneId}`, { token, method: "DELETE" });
 }
 
 export function listDrones(token: string) {

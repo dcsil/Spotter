@@ -1,0 +1,180 @@
+import { useEffect, useState } from "react";
+import { createZone, deleteZone, listStations, updateZone } from "../api/client";
+import type { Drone, EventDetails, Station } from "../api/types";
+import { poseOf } from "../map/camera";
+import {
+  centreFor,
+  draftOf,
+  inputOf,
+  newDraft,
+  problemWith,
+  ZONE_TYPES,
+  type ZoneDraft,
+} from "../map/zoneDraft";
+import SatelliteMap from "./SatelliteMap";
+
+interface Props {
+  token: string;
+  event: EventDetails;
+  drones: Drone[];
+  /** Called after a zone is saved or removed, to reload the event's zones. */
+  onChanged: () => Promise<void>;
+  onClose: () => void;
+}
+
+/** Draw, edit and remove the zones the drone watches, on the satellite map. The worker picks changes up on its own. */
+export default function ZonesPanel({ token, event, drones, onChanged, onClose }: Props) {
+  const [stations, setStations] = useState<Station[]>([]);
+  const [draft, setDraft] = useState<ZoneDraft | null>(null);
+  const [sessionId, setSessionId] = useState(event.video_sessions[0]?.id ?? "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    listStations(token, event.id)
+      .then((s) => !cancelled && setStations(s))
+      .catch(() => {
+        // The map can still open on a zone or the drone.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token, event.id]);
+
+  const sessionDrones = new Set(event.video_sessions.map((v) => v.drone_id));
+  const flying = drones.filter((d) => sessionDrones.has(d.id) && d.online && poseOf(d.telemetry));
+  const zones = event.zones.filter((z) => z.geo_polygon || z.polygon);
+  const centre = centreFor(event.zones, stations);
+  const problem = draft ? problemWith(draft) : null;
+
+  async function run(action: () => Promise<unknown>) {
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+      await onChanged();
+      return true;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Request failed");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function save() {
+    if (!draft || problem) return;
+    const body = inputOf(draft);
+    const saved = await run(() =>
+      draft.zoneId ? updateZone(token, event.id, draft.zoneId, body) : createZone(token, event.id, sessionId, body),
+    );
+    if (saved) setDraft(null);
+  }
+
+  async function remove(zoneId: string, name: string) {
+    if (!window.confirm(`Remove zone "${name}"? Alerts already raised in it stay.`)) return;
+    if (await run(() => deleteZone(token, event.id, zoneId))) setDraft((d) => (d?.zoneId === zoneId ? null : d));
+  }
+
+  return (
+    <section className="zones-panel" aria-label="Zones">
+      <div className="alert-rail-head">
+        <h2>Zones</h2>
+        <button type="button" onClick={onClose}>
+          Close
+        </button>
+      </div>
+      {error && <p className="error">{error}</p>}
+      <SatelliteMap
+        drones={flying}
+        incidents={[]}
+        selectedId={null}
+        onSelect={() => {}}
+        zones={zones}
+        draft={draft}
+        onDraftChange={setDraft}
+        centre={centre}
+      />
+      {!draft && (
+        <>
+          <ul>
+            {event.zones.map((z) => (
+              <li key={z.id}>
+                <span>
+                  {z.name} · {z.capacity == null ? z.type : `crowd, up to ${z.capacity}`}
+                  {!z.geo_polygon && " · frame outline only"}
+                </span>
+                {z.geo_polygon && (
+                  <button type="button" disabled={busy} onClick={() => setDraft(draftOf(z))}>
+                    Edit
+                  </button>
+                )}
+                <button type="button" disabled={busy} onClick={() => remove(z.id, z.name)}>
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button type="button" onClick={() => setDraft(newDraft())} disabled={event.video_sessions.length === 0}>
+            Draw a new zone
+          </button>
+        </>
+      )}
+      {draft && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save();
+          }}
+        >
+          <label htmlFor="zone-name">Name</label>
+          <input id="zone-name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+          <label htmlFor="zone-type">Type</label>
+          <select
+            id="zone-type"
+            value={draft.type}
+            onChange={(e) => setDraft({ ...draft, type: e.target.value as ZoneDraft["type"] })}
+          >
+            {ZONE_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+          <label htmlFor="zone-capacity">Capacity</label>
+          <input
+            id="zone-capacity"
+            inputMode="numeric"
+            placeholder="empty: alert on anyone entering"
+            value={draft.capacity}
+            onChange={(e) => setDraft({ ...draft, capacity: e.target.value })}
+          />
+          {!draft.zoneId && event.video_sessions.length > 1 && (
+            <>
+              <label htmlFor="zone-session">Watched by</label>
+              <select id="zone-session" value={sessionId} onChange={(e) => setSessionId(e.target.value)}>
+                {event.video_sessions.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.drone_name}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
+          <p className="hint" style={{ gridColumn: "1 / -1" }}>
+            {problem ?? "Drag a corner to move it, click one to remove it. Click the map to add more."}
+          </p>
+          <div className="actions">
+            <button type="submit" disabled={busy || problem !== null}>
+              Save zone
+            </button>
+            <button type="button" disabled={busy} onClick={() => setDraft(null)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}

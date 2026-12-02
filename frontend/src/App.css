@@ -423,3 +423,66 @@ button.dismiss {
   border: 2px solid #fff;
   box-shadow: 0 0 0 1px #b91c1c;
 }
+
+/* Zone editor: corners of the outline being drawn. */
+.zone-corner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #facc15;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px #713f12;
+  cursor: grab;
+}
+
+.zones-panel {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  bottom: 1rem;
+  z-index: 3;
+  width: min(34rem, calc(80% - 1rem));
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.8rem;
+  overflow-y: auto;
+  background: rgba(255, 255, 255, 0.94);
+  border-radius: 12px;
+}
+
+.zones-panel .satellite-map {
+  height: 340px;
+}
+
+.zones-panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.zones-panel li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.zones-panel li span:first-child {
+  flex: 1;
+}
+
+.zones-panel form {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.4rem 0.6rem;
+  align-items: center;
+}
+
+.zones-panel .actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 0.5rem;
+}

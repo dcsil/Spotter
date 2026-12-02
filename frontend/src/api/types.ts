@@ -60,10 +60,35 @@ export interface Zone {
   name: string;
   type: "restricted" | "monitor" | "landing";
   video_session_id: string;
-  polygon: number[][];
-  pin_x: number;
-  pin_y: number;
+  /** Outline on the video frame (fractions). Null for a zone drawn on the map. */
+  polygon: number[][] | null;
+  /** Outline on the ground. Null for a zone that only has a frame outline. */
+  geo_polygon: GeoPoint[] | null;
+  pin_x: number | null;
+  pin_y: number | null;
   capacity?: number | null;
+  /** Goes up when the outline, type or capacity changes. */
+  revision: number;
+}
+
+export interface GeoPoint {
+  latitude: number;
+  longitude: number;
+}
+
+/** What a supervisor sets on a zone. A capacity makes it a crowd zone. */
+export interface ZoneInput {
+  name: string;
+  type: "restricted" | "monitor" | "landing";
+  capacity: number | null;
+  geo_polygon: GeoPoint[];
+}
+
+export interface Station {
+  id: string;
+  name: string;
+  latitude: number;
+  longitude: number;
 }
 
 export interface VideoSession {
