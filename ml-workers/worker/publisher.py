@@ -10,7 +10,7 @@ import cv2
 import httpx
 import numpy as np
 
-from worker.breach import Breach
+from worker.breach import Breach, Zone
 from worker.crowd import Crowding
 
 log = logging.getLogger(__name__)
@@ -85,12 +85,47 @@ def _base(event_id, drone_id, video_session_id, zone_id, captured_at, media_time
     }
 
 
-def annotate(image: np.ndarray, alert: Breach | Crowding) -> np.ndarray:
-    """Zone outline and the people's boxes. No face crops or identity features."""
+OUTLINE = (0, 0, 255)
+# cv2 draws with 32-bit integers; a corner far behind the camera's edge would overflow them.
+MAX_OUTLINE_PX = 100_000
+
+
+def _clamp_px(v: float) -> int:
+    return round(max(-MAX_OUTLINE_PX, min(MAX_OUTLINE_PX, v)))
+
+
+def ground_outline_edges(zone: Zone, seen, width: int, height: int) -> list[tuple[tuple[int, int], tuple[int, int]]]:
+    """The edges of the zone's ground outline as they appear in the frame at the drone's current pose.
+
+    Edges are kept only where both ends are in front of the camera. Ends outside the frame are kept, so an edge that
+    runs off the picture is drawn up to its border.
+    """
+    corners = []
+    for lat, lon in zone.geo_polygon or []:
+        c = seen.to_frame(lat, lon, width, height)
+        corners.append(None if c is None else (_clamp_px(c[0] * width), _clamp_px(c[1] * height)))
+    return [
+        (corners[i], corners[(i + 1) % len(corners)])
+        for i in range(len(corners))
+        if corners[i] is not None and corners[(i + 1) % len(corners)] is not None
+    ]
+
+
+def annotate(image: np.ndarray, alert: Breach | Crowding, seen=None) -> np.ndarray:
+    """Zone outline and the people's boxes. No face crops or identity features.
+
+    A zone with a ground outline is drawn from where its corners are in the frame at the drone's current pose
+    (`seen`), matching the ground the rules tested. Otherwise it is the zone's own frame outline.
+    """
     out = image.copy()
     h, w = out.shape[:2]
-    pts = np.array([[x * w, y * h] for x, y in alert.zone.polygon], dtype=np.int32)
-    cv2.polylines(out, [pts], isClosed=True, color=(0, 0, 255), thickness=3)
+    zone = alert.zone
+    if zone.geo_polygon and seen is not None:
+        for a, b in ground_outline_edges(zone, seen, w, h):
+            cv2.line(out, a, b, OUTLINE, thickness=3)
+    elif zone.polygon:
+        pts = np.array([[x * w, y * h] for x, y in zone.polygon], dtype=np.int32)
+        cv2.polylines(out, [pts], isClosed=True, color=OUTLINE, thickness=3)
     people = alert.people if isinstance(alert, Crowding) else [alert.track]
     for track in people:
         x1, y1, x2, y2 = (int(v) for v in track.box)
@@ -98,8 +133,8 @@ def annotate(image: np.ndarray, alert: Breach | Crowding) -> np.ndarray:
     return out
 
 
-def encode_snapshot(image: np.ndarray, breach: Breach | Crowding) -> bytes | None:
-    ok, jpeg = cv2.imencode(".jpg", annotate(image, breach), [cv2.IMWRITE_JPEG_QUALITY, 80])
+def encode_snapshot(image: np.ndarray, breach: Breach | Crowding, seen=None) -> bytes | None:
+    ok, jpeg = cv2.imencode(".jpg", annotate(image, breach, seen), [cv2.IMWRITE_JPEG_QUALITY, 80])
     return jpeg.tobytes() if ok else None
 
 

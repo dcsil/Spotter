@@ -13,7 +13,7 @@ from dataclasses import dataclass
 import httpx
 
 from worker.breach import Point
-from worker.camera import Camera, Pose, to_ground
+from worker.camera import Camera, Pose, to_frame, to_ground
 
 log = logging.getLogger(__name__)
 POLL_S = 1.0
@@ -26,9 +26,17 @@ class Seen:
     pose: Pose
     hfov_deg: float
 
+    def ground(self, point: Point, width: int, height: int) -> tuple[float, float] | None:
+        """(latitude, longitude) seen at this frame point, or None at the horizon or too far out."""
+        return to_ground(self.pose, Camera(self.hfov_deg, width / height), point)
+
+    def to_frame(self, latitude: float, longitude: float, width: int, height: int) -> Point | None:
+        """Frame point (fractions, may be outside 0..1) showing this ground spot, or None if it is behind the camera."""
+        return to_frame(self.pose, Camera(self.hfov_deg, width / height), latitude, longitude)
+
     def geo_point(self, point: Point, width: int, height: int) -> dict | None:
         """Where this frame point is on the ground, as the detection's geo_point, or None."""
-        ground = to_ground(self.pose, Camera(self.hfov_deg, width / height), point)
+        ground = self.ground(point, width, height)
         if ground is None:
             return None
         return {"latitude": round(ground[0], 7), "longitude": round(ground[1], 7)}

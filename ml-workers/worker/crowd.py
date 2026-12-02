@@ -1,7 +1,7 @@
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 
-from worker.breach import Point, Track, Zone, point_in_polygon
+from worker.breach import Point, Track, UnwatchedZones, Zone
 
 
 @dataclass(frozen=True)
@@ -24,10 +24,18 @@ class CrowdRule:
     resend_s: float = 30.0
     _over_since: dict[str, float] = field(default_factory=dict, init=False)
     _last_alert: dict[str, float] = field(default_factory=dict, init=False)
+    _unwatched: UnwatchedZones = field(default_factory=UnwatchedZones, init=False)
+
+    def forget(self, zone_ids: Collection[str]) -> None:
+        """Drop everything remembered about these zones, because they were edited or removed."""
+        for zone_id in zone_ids:
+            self._over_since.pop(zone_id, None)
+            self._last_alert.pop(zone_id, None)
 
     def update(
-        self, zones: Sequence[Zone], tracks: Sequence[Track], width: int, height: int, now: float
+        self, zones: Sequence[Zone], tracks: Sequence[Track], width: int, height: int, now: float, seen=None
     ) -> list[Crowding]:
+        """`seen` is the drone's fresh pose, if it has one: zones with a ground outline count people on the ground."""
         alerts = []
         # Forget zones that are no longer watched, so one coming back starts its hold again.
         active = {z.id for z in zones}
@@ -37,7 +45,16 @@ class CrowdRule:
             capacity = self.capacities.get(zone.id)
             if capacity is None:
                 continue
-            people = [t for t in tracks if point_in_polygon(t.feet(width, height), zone.polygon)]
+            people = []
+            for t in tracks:
+                inside = zone.contains(t.feet(width, height), seen, width, height)
+                if inside is None:
+                    self._unwatched.skipped(zone)
+                    people = []
+                    break
+                self._unwatched.watched(zone)
+                if inside:
+                    people.append(t)
             if len(people) <= capacity:
                 self._over_since.pop(zone.id, None)
                 self._last_alert.pop(zone.id, None)

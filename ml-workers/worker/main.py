@@ -5,7 +5,7 @@ import time
 import httpx
 from pydantic import ValidationError
 
-from worker.breach import BreachRule, Zone
+from worker.breach import BreachRule
 from worker.config import Settings
 from worker.crowd import CrowdRule
 from worker.detector import PersonTracker, model_version
@@ -13,6 +13,7 @@ from worker.pose import PoseFeed
 from worker.publisher import Sender, build_crowding_event, build_event, encode_snapshot
 from worker.sitemap import MapAlignment
 from worker.source import frames
+from worker.zone_feed import ZoneFeed, ZoneSet, apply_zones
 from worker.zones_file import ClipZones
 
 log = logging.getLogger("worker")
@@ -41,7 +42,8 @@ def run(settings: Settings) -> None:
         base_url=settings.core_api_url, headers={"X-Worker-Key": settings.worker_api_key.get_secret_value()}, timeout=10
     )
     assignment = load_assignment(api, settings.video_session_id)
-    zones = [Zone(z["id"], z["polygon"]) for z in assignment["zones"]]
+    zone_set = ZoneSet.from_assignment(assignment)
+    zones = zone_set.zones
     if not zones:
         log.warning("no zones on %s; nothing to watch", settings.video_session_id)
     log.info("watching %d zone(s) on %s for event %s", len(zones), settings.video_session_id, assignment["event_id"])
@@ -55,10 +57,14 @@ def run(settings: Settings) -> None:
             raise SystemExit(f"zones in {settings.zones_file} unknown to the API: {sorted(missing)}")
 
     tracker = PersonTracker(settings.device, settings.model_path, settings.imgsz)
-    crowd_rule = CrowdRule({z["id"]: z["capacity"] for z in assignment["zones"] if z.get("capacity") is not None})
+    crowd_rule = CrowdRule(zone_set.capacities)
     # A zone with a capacity is for crowding; one breach per person in a crowd would bury that alert.
     rule = BreachRule([z for z in zones if z.id not in crowd_rule.capacities])
     all_zones = zones
+    # Zones drawn or edited on the dashboard are picked up while running. A zones file is fixed for the whole clip.
+    zone_feed = ZoneFeed(api, settings.video_session_id, zone_set) if clip_zones is None else None
+    if zone_feed:
+        zone_feed.start()
     site_map = MapAlignment.from_assignment(assignment)
     pose_feed = PoseFeed(api, settings.video_session_id) if uses_drone_pose(settings) else None
     if pose_feed:
@@ -76,6 +82,11 @@ def run(settings: Settings) -> None:
             if clip_zones is not None:
                 all_zones = clip_zones.active_at(now)
                 rule.zones = [z for z in all_zones if z.id not in crowd_rule.capacities]
+            elif zone_feed is not None:
+                latest = zone_feed.current()
+                if changed := apply_zones(zone_set, latest, rule, crowd_rule):
+                    log.info("zones changed (%s): now watching %d", ", ".join(sorted(changed)), len(latest.zones))
+                zone_set, all_zones = latest, latest.zones
             tracks = tracker.track(frame.image)
             seen = pose_feed.current() if pose_feed else None
             common = {
@@ -86,20 +97,20 @@ def run(settings: Settings) -> None:
                 "media_time_s": frame.media_time_s,
                 "model_version": version,
             }
-            for breach in rule.update(tracks, w, h, now):
+            for breach in rule.update(tracks, w, h, now, seen):
                 feet = breach.track.feet(w, h)
                 where = site_map.project(feet) if site_map else None
                 ground = seen.geo_point(feet, w, h) if seen else None
                 event = build_event(
                     breach=breach, track_id=track_base + breach.track.id, map_point=where, geo_point=ground, **common
                 )
-                sender.submit(event, encode_snapshot(frame.image, breach))
-            for crowding in crowd_rule.update(all_zones, tracks, w, h, now):
+                sender.submit(event, encode_snapshot(frame.image, breach, seen))
+            for crowding in crowd_rule.update(all_zones, tracks, w, h, now, seen):
                 centre = crowding.centre(w, h)
                 where = site_map.project(centre) if site_map else None
                 ground = seen.geo_point(centre, w, h) if seen else None
                 event = build_crowding_event(crowding=crowding, map_point=where, geo_point=ground, **common)
-                sender.submit(event, encode_snapshot(frame.image, crowding))
+                sender.submit(event, encode_snapshot(frame.image, crowding, seen))
             if processed % 100 == 0:
                 log.info("%.1f processed fps", processed / (time.monotonic() - started))
         finished = True
@@ -108,6 +119,8 @@ def run(settings: Settings) -> None:
     finally:
         if pose_feed:
             pose_feed.stop()
+        if zone_feed:
+            zone_feed.stop()
         # A clean end (file mode) waits for every detection; an interrupt or crash waits briefly.
         sender.close(timeout_s=None if finished else 10)
 
