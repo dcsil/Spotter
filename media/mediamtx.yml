@@ -1,5 +1,10 @@
 rtmp: no
-hls: no
+# HLS is for the dashboard, which plays the same path the drone publishes to (and the worker reads) at
+# http://<host>:8888/<path>/index.m3u8. The dashboard is on another origin, so allow it.
+hls: yes
+hlsAddress: :8888
+hlsAlwaysRemux: no
+hlsAllowOrigin: '*'
 srt: no
 # WebRTC is for drones: the drone adapter's WildBridge app publishes to http://<host>:8889/<path>/whip, and the
 # worker reads the same path back over RTSP. Media goes over UDP 8189; a phone on the LAN must reach both ports.
