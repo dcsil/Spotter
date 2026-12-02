@@ -38,6 +38,10 @@ module "ecs" {
     SUPERVISOR_EMAIL  = var.supervisor_email
     # The dashboard runs on-prem as a desktop app; these are the browser origins it may call from.
     CORS_ORIGINS = jsonencode(var.cors_origins)
+    # Registration responses quote these media URLs. They are informational only, but explicit here so
+    # they can change without a backend redeploy once the on-prem gateway has a stable address.
+    MEDIA_WHIP_URL = var.media_whip_url
+    MEDIA_RTSP_URL = var.media_rtsp_url
     # Blank endpoint means AWS S3; credentials come from the task role.
     S3_ENDPOINT_URL = ""
     S3_REGION       = var.region

@@ -46,6 +46,18 @@ variable "cors_origins" {
   default     = ["http://localhost:5173"]
 }
 
+variable "media_whip_url" {
+  description = "Where drone adapters publish video (WHIP). MediaMTX is on-prem, so this is informational: adapters print their own guidance and workers use their own VIDEO_SOURCE_URL."
+  type        = string
+  default     = "http://localhost:8889"
+}
+
+variable "media_rtsp_url" {
+  description = "Where video is read back (RTSP). Informational like media_whip_url; the media gateway is on-prem."
+  type        = string
+  default     = "rtsp://localhost:8554"
+}
+
 variable "alb_certificate_arn" {
   description = "ACM certificate in ca-central-1 for the ALB HTTPS listener"
   type        = string
