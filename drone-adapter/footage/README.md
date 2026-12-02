@@ -62,6 +62,6 @@ The video shows the in-flight card, then the Far lot clip once the task is `arri
 
 ## Limits
 
-- Each clip's real heading is unknown, so stations face north (0). Map pins are only as accurate as that.
+- Only `store_side` has a measured heading (308, from matching the clip's rows and store wall to satellite imagery, checked at the 64 degree field of view). The other stations still face north (0) because their real headings are unknown, so their map pins and footprints are only as accurate as that.
 - The Nov 6 clip (0001) and the Nov 28 clips (0008–0010) took off from different spots, so their heights aren't measured from the same ground. The home point is where clip 0004 lands.
 - Clips 0002 and 0003 film the same spot as 0001, and in 0004 the drone flies off and lands, so none of them is a station.

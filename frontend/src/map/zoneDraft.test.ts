@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Station, Zone } from "../api/types";
-import { addCorner, centreFor, draftOf, inputOf, MAX_CORNERS, moveCorner, newDraft, problemWith, removeCorner } from "./zoneDraft";
+import { addCorner, centreFor, centroidOf, distanceM, draftOf, inputOf, MAX_CORNERS, moveCorner, nearestStation, newDraft, problemWith, removeCorner } from "./zoneDraft";
 
 const zone = (over: Partial<Zone> = {}): Zone => ({
   id: "zone_1",
@@ -88,12 +88,56 @@ describe("inputOf / draftOf", () => {
   });
 });
 
-describe("centreFor", () => {
-  const station: Station = { id: "st", name: "Gate", latitude: 10, longitude: 20 };
+const around = (lat: number, lon: number): Zone["geo_polygon"] => [
+  { latitude: lat + 0.0001, longitude: lon - 0.0001 },
+  { latitude: lat + 0.0001, longitude: lon + 0.0001 },
+  { latitude: lat - 0.0001, longitude: lon },
+];
+const stations: Station[] = [
+  { id: "far", name: "Far lot", latitude: 43.6086, longitude: -79.6935 },
+  { id: "store", name: "Store side", latitude: 43.6078, longitude: -79.6930 },
+];
 
-  it("prefers existing zones, then a station, then nothing", () => {
-    expect(centreFor([zone()], [station])![0]).toBeCloseTo(43.0333, 3);
-    expect(centreFor([zone({ geo_polygon: null, polygon: [[0, 0]] })], [station])).toEqual([10, 20]);
+describe("distanceM", () => {
+  it("is about 111 km per degree of latitude and shorter east-west", () => {
+    expect(distanceM([43, -79], [44, -79])).toBeCloseTo(111_195, -2);
+    expect(distanceM([43, -79], [43, -78])).toBeLessThan(distanceM([43, -79], [44, -79]));
+    expect(distanceM([43, -79], [43, -79])).toBe(0);
+  });
+});
+
+describe("nearestStation", () => {
+  it("names the lot a zone is in", () => {
+    expect(nearestStation(zone({ geo_polygon: around(43.60785, -79.69302) }), stations)?.name).toBe("Store side");
+    expect(nearestStation(zone({ geo_polygon: around(43.6085, -79.6934) }), stations)?.name).toBe("Far lot");
+  });
+
+  it("has none for a frame-only zone or no stations", () => {
+    expect(nearestStation(zone({ geo_polygon: null, polygon: [[0, 0]] }), stations)).toBeNull();
+    expect(nearestStation(zone(), [])).toBeNull();
+  });
+});
+
+describe("centroidOf", () => {
+  it("averages the ground corners", () => {
+    const c = centroidOf(zone({ geo_polygon: around(43.6, -79.7) }))!;
+    expect(c[0]).toBeCloseTo(43.6 + 0.0001 / 3, 6);
+    expect(c[1]).toBeCloseTo(-79.7, 6);
+    expect(centroidOf(zone({ geo_polygon: null }))).toBeNull();
+  });
+});
+
+describe("centreFor", () => {
+  it("opens on the station nearest the first ground zone, not between lots", () => {
+    const here = zone({ geo_polygon: around(43.60785, -79.69302) });
+    const farAway = zone({ id: "zone_2", geo_polygon: around(43.6086, -79.6935) });
+    expect(centreFor([here, farAway], stations)).toEqual([43.6078, -79.693]);
+  });
+
+  it("falls back to the zone with no stations, then the first station, then nothing", () => {
+    const z = zone({ geo_polygon: around(43.6, -79.7) });
+    expect(centreFor([z], [])).toEqual(centroidOf(z));
+    expect(centreFor([zone({ geo_polygon: null, polygon: [[0, 0]] })], stations)).toEqual([43.6086, -79.6935]);
     expect(centreFor([], [])).toBeNull();
   });
 });

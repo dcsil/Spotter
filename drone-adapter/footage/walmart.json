@@ -4,7 +4,7 @@
   "stations": [
     {"id": "front_lot", "name": "Front lot", "clip": "DJI_20261106220545_0001_D.MP4", "heading_deg": 0, "gimbal_pitch_deg": -90},
     {"id": "far_lot", "name": "Far lot", "clip": "DJI_20261128191852_0008_D.MP4", "heading_deg": 0, "gimbal_pitch_deg": -90},
-    {"id": "store_side", "name": "Store side", "clip": "DJI_20261128192246_0009_D.MP4", "heading_deg": 0, "gimbal_pitch_deg": -90},
+    {"id": "store_side", "name": "Store side", "clip": "DJI_20261128192246_0009_D.MP4", "heading_deg": 308, "gimbal_pitch_deg": -90},
     {"id": "main_entrance", "name": "Main entrance", "clip": "DJI_20261128192526_0010_D.MP4", "heading_deg": 0, "gimbal_pitch_deg": -90}
   ]
 }

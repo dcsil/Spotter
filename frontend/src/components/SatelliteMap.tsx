@@ -22,11 +22,21 @@ interface Props {
   onDraftChange?: (draft: ZoneDraft) => void;
   /** Where to open when there's no drone or alert to show. */
   centre?: LatLon | null;
+  /** Fly the view here whenever `n` changes (a picked station or drone), and otherwise leave it to the supervisor. */
+  flyTo?: { at: LatLon; n: number } | null;
 }
 
 const zoneColour = (z: Zone) => (z.capacity == null ? "#ef4444" : "#3b82f6");
 
 const cornerIcon = L.divIcon({ className: "zone-corner", iconSize: [16, 16], iconAnchor: [8, 8] });
+
+function FlyTo({ target }: { target: { at: LatLon; n: number } | null }) {
+  const map = useMap();
+  useEffect(() => {
+    if (target) map.flyTo(target.at, Math.max(map.getZoom(), 18), { duration: 0.8 });
+  }, [map, target]);
+  return null;
+}
 
 function ClickToAddCorner({ draft, onChange }: { draft: ZoneDraft; onChange: (d: ZoneDraft) => void }) {
   useMapEvents({
@@ -50,7 +60,7 @@ function FollowSelection({ id, target }: { id: string | null; target: LatLon | n
   return null;
 }
 
-export default function SatelliteMap({ drones, incidents, selectedId, onSelect, zones = [], draft = null, onDraftChange, centre = null }: Props) {
+export default function SatelliteMap({ drones, incidents, selectedId, onSelect, zones = [], draft = null, onDraftChange, centre = null, flyTo = null }: Props) {
   const selected = incidents.find((i) => i.id === selectedId) ?? null;
   const selectedAt: LatLon | null = selected?.geo_point
     ? [selected.geo_point.latitude, selected.geo_point.longitude]
@@ -78,6 +88,7 @@ export default function SatelliteMap({ drones, incidents, selectedId, onSelect, 
       <MapContainer className="satellite-map" center={start} zoom={18} maxZoom={21} scrollWheelZoom>
         <TileLayer url={ESRI_TILES} attribution={ESRI_ATTRIBUTION} maxNativeZoom={19} maxZoom={21} />
         <FollowSelection id={selectedId} target={selectedAt} />
+        <FlyTo target={flyTo} />
         {drawn.map((z) => (
           <Polygon
             key={`${z.id}-${z.revision}`}

@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { createZone, deleteZone, listStations, updateZone } from "../api/client";
 import type { Drone, EventDetails, Station } from "../api/types";
-import { poseOf } from "../map/camera";
+import { type LatLon, poseOf } from "../map/camera";
 import {
   centreFor,
   draftOf,
+  nearestStation,
   inputOf,
   newDraft,
   problemWith,
@@ -29,6 +30,7 @@ export default function ZonesPanel({ token, event, drones, onChanged, onClose }:
   const [sessionId, setSessionId] = useState(event.video_sessions[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [flyTo, setFlyTo] = useState<{ at: LatLon; n: number } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -47,6 +49,24 @@ export default function ZonesPanel({ token, event, drones, onChanged, onClose }:
   const zones = event.zones.filter((z) => z.geo_polygon || z.polygon);
   const centre = centreFor(event.zones, stations);
   const problem = draft ? problemWith(draft) : null;
+  // Where the view can jump to: each flying drone, then each watch station.
+  const places: { key: string; label: string; at: LatLon }[] = [
+    ...flying.map((d) => {
+      const pose = poseOf(d.telemetry)!;
+      return { key: `drone:${d.id}`, label: `${d.name} (live)`, at: [pose.latitude, pose.longitude] as LatLon };
+    }),
+    ...stations.map((s) => ({ key: `station:${s.id}`, label: s.name, at: [s.latitude, s.longitude] as LatLon })),
+  ];
+
+  function goTo(key: string) {
+    const place = places.find((p) => p.key === key);
+    if (place) setFlyTo((prev) => ({ at: place.at, n: (prev?.n ?? 0) + 1 }));
+  }
+
+  function nearLabel(z: EventDetails["zones"][number]) {
+    const near = nearestStation(z, stations);
+    return near ? ` · near ${near.name}` : "";
+  }
 
   async function run(action: () => Promise<unknown>) {
     setBusy(true);
@@ -86,6 +106,21 @@ export default function ZonesPanel({ token, event, drones, onChanged, onClose }:
         </button>
       </div>
       {error && <p className="error">{error}</p>}
+      {places.length > 0 && (
+        <label className="go-to">
+          Go to{" "}
+          <select value="" onChange={(e) => goTo(e.target.value)}>
+            <option value="" disabled>
+              Pick a station or the drone
+            </option>
+            {places.map((p) => (
+              <option key={p.key} value={p.key}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <SatelliteMap
         drones={flying}
         incidents={[]}
@@ -95,6 +130,7 @@ export default function ZonesPanel({ token, event, drones, onChanged, onClose }:
         draft={draft}
         onDraftChange={setDraft}
         centre={centre}
+        flyTo={flyTo}
       />
       {!draft && (
         <>
@@ -103,7 +139,7 @@ export default function ZonesPanel({ token, event, drones, onChanged, onClose }:
               <li key={z.id}>
                 <span>
                   {z.name} · {z.capacity == null ? z.type : `crowd, up to ${z.capacity}`}
-                  {!z.geo_polygon && " · frame outline only"}
+                  {z.geo_polygon ? nearLabel(z) : " · frame outline only"}
                 </span>
                 {z.geo_polygon && (
                   <button type="button" disabled={busy} onClick={() => setDraft(draftOf(z))}>

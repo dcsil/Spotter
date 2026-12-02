@@ -63,14 +63,44 @@ export function inputOf(draft: ZoneDraft): ZoneInput {
   };
 }
 
-/** Where to open the editor: the zones already drawn, else a watch station, else nowhere (the caller picks). */
+const M_PER_DEG = 111_195;
+
+/** Metres between two spots; flat-earth is plenty at the distances between lots. */
+export function distanceM(a: LatLon, b: LatLon): number {
+  const north = (b[0] - a[0]) * M_PER_DEG;
+  const east = (b[1] - a[1]) * M_PER_DEG * Math.cos((((a[0] + b[0]) / 2) * Math.PI) / 180);
+  return Math.hypot(north, east);
+}
+
+/** The middle of a zone's ground outline, or null for a zone with only a frame outline. */
+export function centroidOf(zone: Zone): LatLon | null {
+  const corners = zone.geo_polygon ?? [];
+  if (corners.length === 0) return null;
+  return [
+    corners.reduce((s, p) => s + p.latitude, 0) / corners.length,
+    corners.reduce((s, p) => s + p.longitude, 0) / corners.length,
+  ];
+}
+
+/** The watch station closest to a zone, so a list of zones tells which lot each is in. Null with no stations. */
+export function nearestStation(zone: Zone, stations: Station[]): Station | null {
+  const at = centroidOf(zone);
+  if (!at || stations.length === 0) return null;
+  return stations.reduce((best, s) =>
+    distanceM(at, [s.latitude, s.longitude]) < distanceM(at, [best.latitude, best.longitude]) ? s : best,
+  );
+}
+
+/**
+ * Where to open the editor when no drone is flying: the station nearest the first zone drawn on the ground (an
+ * average over zones in different lots would land between them), else that zone, else the first station, else
+ * nowhere. A drone with a pose wins over all of this (the map opens on it).
+ */
 export function centreFor(zones: Zone[], stations: Station[]): LatLon | null {
-  const corners = zones.flatMap((z) => z.geo_polygon ?? []);
-  if (corners.length > 0) {
-    return [
-      corners.reduce((s, p) => s + p.latitude, 0) / corners.length,
-      corners.reduce((s, p) => s + p.longitude, 0) / corners.length,
-    ];
+  const first = zones.find((z) => centroidOf(z));
+  if (first) {
+    const near = nearestStation(first, stations);
+    return near ? [near.latitude, near.longitude] : centroidOf(first);
   }
   return stations[0] ? [stations[0].latitude, stations[0].longitude] : null;
 }
