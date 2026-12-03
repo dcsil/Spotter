@@ -4,7 +4,7 @@ This file tracks deliberate simplifications and open gaps for Demo 1. See #15.
 
 ## Data tier / schema (#9)
 
-- Zones are drawn as frame fractions (0..1), not ground coordinates. Demo 1 has no camera pose, so the spec's PostGIS ground polygons are deferred to a later phase.
+- Seeded zones are drawn as frame fractions (0..1). Zones a supervisor draws on the satellite map are ground outlines (`geo_polygon`, stored as JSON, not PostGIS) and are the ones that follow the ground when the drone moves.
 - `config/demo-event.json` contains a placeholder restricted-zone polygon for the Okutama-Action clip. Real polygons come from the footage labelling in #6.
 - `event.map_image_ref` is unused by the dashboard; maps are per video session (sample SVGs in `frontend/public/maps/`).
 - No application `user` table yet; Supabase Auth owns user accounts and `decided_by` stores the verified Supabase user UUID.
@@ -39,11 +39,17 @@ This file tracks deliberate simplifications and open gaps for Demo 1. See #15.
 
 - Pretrained COCO model (yolo11n): it finds no people in straight-down footage, so Demo 1 clips must be filmed at an angle. A drone-trained model (e.g. VisDrone) is a Demo 2 item.
 - Ultralytics YOLO is AGPL-3.0. Fine for the course; a commercial build needs a licence or an Apache-2.0 model such as YOLOX.
-- Zones are drawn on the video frame, so they drift when the drone moves. Fixing this needs camera pose or GPS.
+- Frame-outline zones (seeded, and every zone on a replay) still drift when the drone moves. Ground zones need a fresh drone pose (under 3 s old); without one they are not watched, and the worker logs it once per zone.
+- A ground zone is only watched where the camera sees the ground: the part outside the view, above the horizon or beyond 1 km is not. The snapshot outline is projected with the pose at the time of the alert, so edges behind the camera are left out.
+- Zone edits and deletes reach the worker within about 2 s. Deleting a zone keeps it in the database (incidents refer to it); a seeded zone a supervisor deleted stays deleted when the API is re-seeded.
+- The seed resets name, type and capacity of seeded zones to `config/demo-event.json` when the API restarts. A zone drawn on the map is never touched by it.
+- The footage simulator's stations all face north (heading 0) except `store_side`, whose heading (308) was measured against satellite imagery. Ground zones drawn from the other stations are only as accurate as that guess. The zones editor opens on the live drone, else the station nearest an existing ground zone, and its "Go to" menu jumps between stations; ground zones are tied to a video session, not to a station, so the list only labels which station each is near.
+- The dashboard draws ground zones over the live video, projected from the drone's latest telemetry (once a second) with the same flat-ground model as the worker. Only the live stream gets it, never the demo clip. The video lags telemetry by a fraction of a second, so outlines trail slightly while the drone moves and are steady on a hover. Zones on a hill or roof are off, and accuracy depends on the heading (see the station note above). The "Zones on video" checkbox hides it.
+- Zone outlines are checked for crossing edges and a 1 m2 minimum, not for overlap with other zones. Overlapping zones each raise their own alert.
 - When the model is slower than the stream, frames are skipped, so a very short breach can be missed.
 - A person who is lost and found again gets a new track ID and can alert again. Tuning ByteTrack halved this on our clips, but it still happens, more when the worker is slow or the stream just reconnected.
 - `captured_at` is when the frame reached the worker, not when the drone filmed it, so alert latency excludes the drone-to-worker delay.
-- Zones are loaded when the worker starts; editing a zone needs a worker restart.
+- With `ZONES_FILE` (eval) the zones are fixed for the whole clip and not reloaded from the API.
 - If the API is down for more than about a minute, detections from that time are logged but not delivered.
 
 ## Eval harness (#12)

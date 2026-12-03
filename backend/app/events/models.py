@@ -4,7 +4,7 @@ from enum import StrEnum
 import sqlalchemy as sa
 from sqlmodel import Field, SQLModel
 
-from app.db import JSONType, UTCDateTime, enum_type, utcnow
+from app.db import NullableJSONType, UTCDateTime, enum_type, utcnow
 
 
 class ZoneType(StrEnum):
@@ -29,9 +29,9 @@ class Event(SQLModel, table=True):
 class EventZone(SQLModel, table=True):
     """A named area watched by one camera.
 
-    Demo 1 has no camera pose, so the polygon is drawn on the video frame as fractions of width/height
-    (resolution independent) and the pin is a fixed position on the event map. The spec's PostGIS ground
-    polygons replace these once real telemetry exists; alerts never claim ground coordinates from video.
+    A zone has a ground outline (`geo_polygon`, lat/lon, drawn on the map), a frame outline (`polygon`, fractions of
+    the video frame, used when the drone reports no pose, such as replayed footage), or both. The worker tests
+    people against the ground outline while it has a fresh drone pose, and against the frame outline otherwise.
     """
 
     __tablename__ = "eventzone"
@@ -40,6 +40,7 @@ class EventZone(SQLModel, table=True):
         sa.CheckConstraint("pin_y >= 0 AND pin_y <= 1", name="pin_y_fraction"),
         sa.CheckConstraint("revision >= 1", name="revision_positive"),
         sa.CheckConstraint("capacity IS NULL OR capacity >= 0", name="capacity_non_negative"),
+        sa.CheckConstraint("polygon IS NOT NULL OR geo_polygon IS NOT NULL", name="has_geometry"),
     )
 
     id: str = Field(primary_key=True, max_length=64)
@@ -47,14 +48,19 @@ class EventZone(SQLModel, table=True):
     video_session_id: str = Field(foreign_key="videosession.id", index=True, max_length=64)
     name: str = Field(max_length=200)
     type: ZoneType = Field(sa_type=enum_type(ZoneType, "zone_type"))
-    # [[x, y], ...] in frame fractions (0..1), at least 3 points; validated on write.
-    polygon: list[list[float]] = Field(sa_type=JSONType)
-    pin_x: float
-    pin_y: float
+    # [[x, y], ...] in frame fractions (0..1), at least 3 points; validated on write. Null for a zone drawn on the map.
+    polygon: list[list[float]] | None = Field(default=None, sa_type=NullableJSONType)
+    # [{"latitude": .., "longitude": ..}, ...] on the ground, at least 3 points, not closed; validated on write.
+    geo_polygon: list[dict[str, float]] | None = Field(default=None, sa_type=NullableJSONType)
+    # Position on a static site-map image, only for seeded zones.
+    pin_x: float | None = None
+    pin_y: float | None = None
     # People allowed in the zone. Set means the worker counts the zone for crowding instead of breaches.
     capacity: int | None = None
-    # Bumped whenever geometry or type changes so incidents can be traced to the zone version that fired.
+    # Bumped whenever geometry, type or capacity changes so incidents can be traced to the zone version that fired.
     revision: int = Field(default=1)
+    # Set when a supervisor deletes the zone. Incidents keep pointing at the row, so it is never removed.
+    deleted_at: datetime | None = Field(default=None, sa_type=UTCDateTime)
     created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime, nullable=False)
     updated_at: datetime = Field(
         default_factory=utcnow, sa_type=UTCDateTime, nullable=False, sa_column_kwargs={"onupdate": utcnow}

@@ -42,10 +42,11 @@ The full eval (every labelled clip, scoring, results file) is one command from t
 ## How a breach is decided
 
 - A person's position is the bottom-centre of their box (their feet), as a fraction of the frame.
+- A zone with a ground outline is tested on the ground: the feet are placed with the drone's pose (see `camera.py`) and checked against the outline, so the zone stays put when the drone moves. With no fresh pose the zone is skipped (logged once); zones with only a frame outline keep using the frame. The worker re-reads the zones about every 2 s, so a zone drawn or edited on the dashboard is watched without a restart (`ZONES_FILE` runs are fixed).
 - Feet inside a zone for 3 processed frames in a row is a breach. Leaving the zone resets the count.
 - The same person in the same zone alerts at most every 30 s. The API folds repeats within 60 s into the same incident, so someone who stays in the zone is one incident with a growing count.
 - Tracking uses `worker/bytetrack.yaml`, tuned so a person keeps the same ID more often (about half the ID switches of the default on our clips).
-- Snapshots show the zone outline and the person's box. No face crops or identity features.
+- Snapshots show the zone outline (for a ground zone, projected into the frame with the pose at that moment) and the person's box. No face crops or identity features.
 
 ## When things go wrong
 

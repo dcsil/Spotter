@@ -36,3 +36,13 @@ docker compose up -d replay
 ```
 
 The worker never changes: it only knows `VIDEO_SOURCE_URL`. A live drone later replaces the `replay` service and nothing else.
+
+## Dashboard video (HLS)
+
+MediaMTX also serves every path as HLS on port 8888, so the dashboard and the worker watch the same stream:
+
+```
+http://localhost:8888/drone1/index.m3u8
+```
+
+The dashboard plays its first video session's `stream_path` from `VITE_HLS_URL` (default `http://localhost:8888`) and falls back to the demo clip (`VITE_LIVE_FEED_URL`) when the stream isn't published or stops. HLS adds a few seconds of delay, so the picture lags the alert slightly; open the zone editor against the satellite map, not the video, for exact placement. Running the dashboard locally (`npm run dev` in `frontend/`) needs nothing else: no CloudFront or S3.

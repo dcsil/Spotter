@@ -63,6 +63,8 @@ The contracts are `contracts/openapi.json`, `contracts/detection-event.v1.schema
   - `null` when neither exists
 - `GET /v1/worker/video-sessions/{id}` returns the zones with their `capacity` and `map: {frame_points, map_points}` (or `null`). The worker builds a projection from the 4 landmark pairs and sends each alert's `map_point`.
 - Incidents return `video_session_id`, so the dashboard knows which map a `map_point` is on.
+- Zone editing is a browser call, so the dashboard's origin must be in `CORS_ORIGINS` (terraform variable `cors_origins` in `infra/environments/ca-central-1`; the default is the local Vite server, `http://localhost:5173`). `DELETE` is allowed there. The desktop app must serve the built dashboard (`frontend/dist`) from a local static server at exactly `http://localhost:4173` (not `file://`, which sends `Origin: null`), so every site sends the same origin; it is listed in `cors_origins`. Its calls are made by the dashboard in the browser window, not from the app's main process. A change to `terraform.tfvars` redeploys the API through the CD pipeline, which restarts the tasks; the zone routes need that redeploy to exist.
+- Supervisors manage ground zones with `POST /v1/events/{event_id}/zones`, `PUT` and `DELETE /v1/events/{event_id}/zones/{zone_id}` (supervisor token). Outlines have 3 to 100 corners, must not cross themselves and must cover at least 1 m2; a bad one is a 422 that says why. The worker polls `GET /v1/worker/video-sessions/{id}` about every 2 s, which now carries `geo_polygon` and `revision`.
 - A zone with a `capacity` is counted for crowding. The worker then skips breach alerts in that zone.
 
 ## Layout
@@ -115,7 +117,9 @@ All timestamps are `timestamptz` in UTC. A naive datetime is rejected on write.
 - `polygon` is `[[x, y], ...]` as fractions of frame width and height, with `[0, 0]` at the top-left. That way it works at any resolution. The seed requires at least 3 points, all inside the frame, and a non-zero area.
 - `pin_x`, `pin_y` are the zone's position on the event map image, also fractions.
 - `revision` goes up whenever the seed changes a zone, and each incident records the revision that fired it.
-- Demo 1 has no camera pose, so zones are drawn on the frame, not the ground. The spec's PostGIS ground polygons replace this later, and alerts never claim a ground coordinate.
+- `geo_polygon` (optional): the outline on the ground, as `{latitude, longitude}` corners. A zone needs this or a frame `polygon`. With a drone pose the worker tests people against this outline. JSON column, not PostGIS.
+- `deleted_at`: set when a supervisor removes the zone. The row stays because incidents and detections point at it; the zone is hidden from the event and the worker. Late detections for it are still accepted.
+- `revision` also goes up when a supervisor changes the outline, type or capacity (not the name). The worker reloads zones when an `(id, revision)` pair changes.
 
 **incident**: what the supervisor sees and decides on.
 `id` (UUID), `zone_id`, `zone_revision`, `type` (`zone_breach` / `crowding`), `confidence` (highest so far), `track_id` (breaches only), `people_count` (crowding, latest), `map_x`, `map_y` (latest site-map position; the API returns them as `map_point`), `first_captured_at`, `last_captured_at`, `created_at`, `first_seen_at`, `status` (`new` / `dispatched` / `dismissed`), `decided_by`, `decided_at`, `dismiss_reason`, `evidence_ref`, `detection_count`

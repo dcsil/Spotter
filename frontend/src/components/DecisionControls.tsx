@@ -1,5 +1,8 @@
 import { useState } from "react";
 import { ApiError, dismissIncident, dispatchIncident } from "../api/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 interface Props {
   token: string;
@@ -33,36 +36,31 @@ export default function DecisionControls({ token, incidentId, onDone }: Props) {
   }
 
   return (
-    <section className="decision" aria-label="Decision">
-      <label>
+    <section className="flex flex-col gap-3" aria-label="Decision">
+      <Label className="flex flex-col items-start gap-1.5 text-muted-foreground">
         Dismiss reason (optional)
-        <input
+        <Input
           type="text"
           maxLength={500}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
           disabled={pending}
         />
-      </label>
-      <div className="actions">
-        <button
-          type="button"
-          className="confirm"
-          disabled={pending}
-          onClick={() => decide(() => dispatchIncident(token, incidentId))}
-        >
+      </Label>
+      <div className="flex flex-col gap-2">
+        <Button type="button" disabled={pending} onClick={() => decide(() => dispatchIncident(token, incidentId))}>
           Confirm
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="dismiss"
+          variant="outline"
           disabled={pending}
           onClick={() => decide(() => dismissIncident(token, incidentId, reason.trim() || null))}
         >
           Dismiss
-        </button>
+        </Button>
       </div>
-      {error && <p className="error">{error}</p>}
+      {error && <p className="text-sm text-destructive">{error}</p>}
     </section>
   );
 }

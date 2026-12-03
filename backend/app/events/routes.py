@@ -1,11 +1,13 @@
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
 from pydantic import BaseModel, Field, RootModel, ValidationError
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from app.auth.routes import current_supervisor
-from app.db import get_session
+from app.db import get_session, utcnow
+from app.events.geo import GeoPoint, GeoPolygon, InvalidPolygon, to_json, validate_ring
 from app.incidents.routes import snapshot_store
 from app.models import Drone, Event, EventZone, VideoSession, ZoneType
 from app.storage import SnapshotNotFound, SnapshotStore, site_map_key
@@ -53,10 +55,12 @@ class ZoneOut(BaseModel):
     name: str
     type: ZoneType
     video_session_id: str
-    polygon: list[list[float]]
-    pin_x: float
-    pin_y: float
+    polygon: list[list[float]] | None = Field(description="Frame fractions; null for a zone drawn on the map")
+    geo_polygon: list[GeoPoint] | None = Field(description="Corners on the ground; null for a frame-only zone")
+    pin_x: float | None
+    pin_y: float | None
     capacity: int | None
+    revision: int = Field(description="Goes up when the zone's outline, type or capacity changes")
 
 
 class VideoSessionOut(BaseModel):
@@ -92,7 +96,11 @@ def get_event(event_id: str, session: Annotated[Session, Depends(get_session)]) 
     sessions = session.exec(
         select(VideoSession, Drone).join(Drone).where(VideoSession.event_id == event_id).order_by(VideoSession.id)
     ).all()
-    zones = session.exec(select(EventZone).where(EventZone.event_id == event_id).order_by(EventZone.id)).all()
+    zones = session.exec(
+        select(EventZone)
+        .where(EventZone.event_id == event_id, col(EventZone.deleted_at).is_(None))
+        .order_by(EventZone.id)
+    ).all()
     return EventOut(
         id=event.id,
         name=event.name,
@@ -173,3 +181,89 @@ def get_map_image(
     except SnapshotNotFound:
         raise HTTPException(404, "Site map missing from storage") from None
     return Response(data, media_type=content_type, headers={"Cache-Control": "private, no-cache"})
+
+
+class ZoneIn(BaseModel):
+    """What a supervisor sets on a zone drawn on the map."""
+
+    name: str = Field(min_length=1, max_length=200)
+    type: ZoneType
+    capacity: int | None = Field(
+        default=None, ge=0, le=100_000, description="People allowed. Set makes it a crowd zone instead of a breach zone"
+    )
+    geo_polygon: GeoPolygon = Field(description="Corners on the ground, at least 3, edges must not cross")
+
+
+class ZoneCreate(ZoneIn):
+    video_session_id: str = Field(description="The camera stream that watches this zone")
+
+
+def _ring(points: list[GeoPoint]) -> list[dict[str, float]]:
+    try:
+        return to_json(validate_ring(points))
+    except InvalidPolygon as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Invalid geo_polygon: {e}") from None
+
+
+def _zone_of(session: Session, event_id: str, zone_id: str) -> EventZone:
+    zone = session.get(EventZone, zone_id, with_for_update=True)
+    if zone is None or zone.event_id != event_id or zone.deleted_at is not None:
+        raise HTTPException(404, "Zone not found")
+    return zone
+
+
+@router.post(
+    "/{event_id}/zones",
+    response_model=ZoneOut,
+    status_code=status.HTTP_201_CREATED,
+    responses={404: {"description": "Event or video session not found"}},
+)
+def create_zone(event_id: str, body: ZoneCreate, session: Annotated[Session, Depends(get_session)]) -> ZoneOut:
+    """Draw a new zone on the ground. The worker picks it up within a few seconds."""
+    if session.get(Event, event_id) is None:
+        raise HTTPException(404, "Event not found")
+    _session_of(session, event_id, body.video_session_id)
+    zone = EventZone(
+        id=f"zone_{uuid.uuid4().hex[:12]}",
+        event_id=event_id,
+        video_session_id=body.video_session_id,
+        name=body.name,
+        type=body.type,
+        capacity=body.capacity,
+        geo_polygon=_ring(body.geo_polygon),
+    )
+    session.add(zone)
+    session.commit()
+    session.refresh(zone)
+    return ZoneOut.model_validate(zone, from_attributes=True)
+
+
+@router.put("/{event_id}/zones/{zone_id}", response_model=ZoneOut, responses={404: {"description": "Zone not found"}})
+def update_zone(
+    event_id: str, zone_id: str, body: ZoneIn, session: Annotated[Session, Depends(get_session)]
+) -> ZoneOut:
+    """Change a zone. Its revision goes up when the outline, type or capacity changes, not for a rename."""
+    zone = _zone_of(session, event_id, zone_id)
+    ring = _ring(body.geo_polygon)
+    if ring != zone.geo_polygon or body.type != zone.type or body.capacity != zone.capacity:
+        zone.revision += 1
+    zone.name, zone.type, zone.capacity, zone.geo_polygon = body.name, body.type, body.capacity, ring
+    zone.updated_at = utcnow()
+    session.add(zone)
+    session.commit()
+    session.refresh(zone)
+    return ZoneOut.model_validate(zone, from_attributes=True)
+
+
+@router.delete(
+    "/{event_id}/zones/{zone_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={404: {"description": "Zone not found"}},
+)
+def delete_zone(event_id: str, zone_id: str, session: Annotated[Session, Depends(get_session)]) -> Response:
+    """The worker stops watching it. Alerts it already raised stay, since they point at the zone."""
+    zone = _zone_of(session, event_id, zone_id)
+    zone.deleted_at = utcnow()
+    session.add(zone)
+    session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

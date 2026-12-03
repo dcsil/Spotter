@@ -78,6 +78,22 @@ export function footprint(pose: CameraPose, hfovDeg: number, aspect = 16 / 9): L
   return corners.every((c) => c !== null) ? (corners as LatLon[]) : null;
 }
 
+/** Frame point (fractions, may fall outside 0..1) showing this ground spot; null if it is behind the camera. */
+export function toFrame(pose: CameraPose, hfovDeg: number, aspect: number, lat: number, lon: number): [number, number] | null {
+  const [east, north] = metres(pose.latitude, pose.longitude, [lat, lon]);
+  const up = -pose.altitudeM;
+  const sy = Math.sin(rad(pose.yawDeg));
+  const cy = Math.cos(rad(pose.yawDeg));
+  const sp = Math.sin(rad(pose.pitchDeg));
+  const cp = Math.cos(rad(pose.pitchDeg));
+  const depth = east * sy * cp + north * cy * cp + up * sp;
+  if (depth <= 1e-9) return null;
+  const a = (east * cy - north * sy) / depth;
+  const b = (east * sy * sp + north * cy * sp - up * cp) / depth;
+  const halfW = Math.tan(rad(hfovDeg) / 2);
+  return [0.5 + a / (2 * halfW), 0.5 + (b * aspect) / (2 * halfW)];
+}
+
 /** Metres east and north of (lat0, lon0). */
 export function metres(lat0: number, lon0: number, [lat, lon]: LatLon): [number, number] {
   return [rad(lon - lon0) * EARTH_RADIUS_M * Math.cos(rad(lat0)), rad(lat - lat0) * EARTH_RADIUS_M];
