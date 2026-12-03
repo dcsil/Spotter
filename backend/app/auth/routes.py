@@ -82,7 +82,9 @@ def _supervisor(token: str) -> Supervisor:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Authentication service unavailable") from None
     except (jwt.PyJWTError, ValueError, TypeError, AttributeError):
         raise unauthorized from None
-    if not _matches(email.lower(), s.supervisor_email.lower()):
+    # Comma-separated list, so every operator on the team can log in as themselves.
+    allowed = [e.strip().lower() for e in s.supervisor_email.split(",") if e.strip()]
+    if not any(_matches(email.lower(), expected) for expected in allowed):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Supervisor access required")
     metadata = claims.get("user_metadata")
     name = metadata.get("name") if isinstance(metadata, dict) else None
