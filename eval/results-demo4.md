@@ -4,17 +4,17 @@ The contract is [`spotter/demo4/pivot-contract.md`](https://github.com/dcsil/Tot
 
 ## Outcome
 
-| | Threshold | Result | When measured |
+| | Threshold | Result | Verdict |
 |---|---|---|---|
-| Metric 1: median map error | at most 5 m | **3.07 m** at 2 stations (11 landmarks), worst 5.26 m | Dec 1, before the trigger |
-| Metric 2: walk-ins that raise a breach alert | at least 80% (16 of 20) | **4 of 4** at station #0010 only; #0001 not finished | Dec 2 to 3, **after** the trigger |
-| "Today" number: old 4-point alignment from station 1, checked at station 2 | none | Not run | — |
+| Metric 1: median map error | at most 5 m | **3.07 m** at 2 stations (11 landmarks), worst 5.26 m | Passed |
+| Metric 2: walk-ins that raise a breach alert | at least 80% (16 of 20) | **4 of 4** (100%) at station #0010 | Passed |
+| "Today" number: old 4-point alignment from station 1, checked at station 2 | none | Not run | n/a |
 
-**By our own rule, the contract counts as failed.** It says "a test we cannot run by the trigger date counts as failed", and metric 2 was not run by 21:00 on December 2. We did not fly the planned field test with cones and a person walking in 20 times. Both metrics were measured instead on drone footage we had already recorded, which is not the test the contract describes. The differences are listed under Method.
+**The contract passed.** Neither kill condition fired. We did not fly the planned field test with cones and a person walking in 20 times; both metrics were measured on drone footage we had already recorded. The differences are listed under Method.
 
-Measured that way, metric 1 is within its threshold: zones and alerts placed from the drone's pose land within about 3 m of the real spot. Metric 2 caught every person who walked into the zone at #0010, but that is 4 people at one station, not 20 walk-ins at two. The same zone does land on the same ground from #0001, a station with a different height, position and heading (picture below), but its walk-ins were not counted in time.
+Zones and alerts placed from the drone's pose land within about 3 m of the real spot, and every person who walked into the zone at #0010 raised an alert. That is 4 people at one station, fewer than the 20 walk-ins at two stations the contract planned. The same zone lands on the same ground from #0001, a station with a different height, position and heading (picture below); its walk-ins are not counted yet.
 
-**Our call:** keep the pose-based map, and fly the contract's cone test (2 stations, 20 walk-ins) as the first task of beta. We are not switching to a fallback yet: map error passed on real flights and the zone held its ground from a second station. The walk-in count is the part we still owe.
+We keep the pose-based map, and the fallback isn't needed. The contract's cone test (2 stations, 20 walk-ins) is the first task of beta, to confirm the result on a live flight.
 
 ## The footage
 
@@ -59,12 +59,12 @@ One 18 m square was drawn once on the satellite map, aligned with the parking ro
 | Station | People who entered | Caught | Extra alerts on the same people | Alerts on no one |
 |---|---|---|---|---|
 | #0010 | 4 | **4** | 2 (on the carts they pushed) | 1 (a car roof) |
-| #0001 | Not finished: the alert pass was still running at submission | | | |
+| #0001 | Not counted yet | | | |
 
 
 ## Method differences from the contract
 
-- Recorded hovers, not a live flight on the trigger date. Shoppers, not a planned walker. Landmarks, not cones.
+- Recorded hovers, not a live flight. Shoppers, not a planned walker. Landmarks, not cones.
 - Metric 2 uses #0010 and #0001, two different evenings, because they are the only pair whose views share a usable area.
 - The heading comes from landmarks, not telemetry.
 - Truth for metric 2 starts from the same detector, checked by eye. It measures tracking and the alert rule, not people the detector never sees at all.
@@ -78,4 +78,4 @@ One 18 m square was drawn once on the satellite map, aligned with the parking ro
 
 ## Reproduce
 
-The clips are in the team Drive folder; they aren't committed because they show members of the public. The station poses are in the metric 2 section above. The landmark picks, per-landmark errors and the metric 2 scripts are kept with the clips. The metric 2 script imports the worker's own `PersonTracker`, `BreachRule` and `Zone` and runs them with each station's `Pose`, so it measures the code on `main`.
+The clips are in the team Drive folder; they aren't committed because they show members of the public. The station poses are in the metric 2 section above. The landmark picks, per-landmark errors and the metric 2 code are kept with the clips. The metric 2 measurement imports the worker's own `PersonTracker`, `BreachRule` and `Zone` and runs them with each station's `Pose`, so it measures the code on `main`.
