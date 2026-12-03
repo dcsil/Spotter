@@ -13,6 +13,12 @@ import {
   type ZoneDraft,
 } from "../map/zoneDraft";
 import SatelliteMap from "./SatelliteMap";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 interface Props {
   token: string;
@@ -98,119 +104,164 @@ export default function ZonesPanel({ token, event, drones, onChanged, onClose }:
   }
 
   return (
-    <section className="zones-panel" aria-label="Zones">
-      <div className="alert-rail-head">
-        <h2>Zones</h2>
-        <button type="button" onClick={onClose}>
+    <section
+      className="zones-panel dark flex flex-col gap-3 rounded-2xl border border-border bg-background/95 p-5 text-foreground shadow-xl backdrop-blur"
+      aria-label="Zones"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="m-0 text-xl font-semibold">Zones</h2>
+        <Button type="button" variant="outline" size="sm" onClick={onClose}>
           Close
-        </button>
+        </Button>
       </div>
-      {error && <p className="error">{error}</p>}
-      {places.length > 0 && (
-        <label className="go-to">
-          Go to{" "}
-          <select value="" onChange={(e) => goTo(e.target.value)}>
-            <option value="" disabled>
-              Pick a station or the drone
-            </option>
-            {places.map((p) => (
-              <option key={p.key} value={p.key}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      <SatelliteMap
-        drones={flying}
-        incidents={[]}
-        selectedId={null}
-        onSelect={() => {}}
-        zones={zones}
-        draft={draft}
-        onDraftChange={setDraft}
-        centre={centre}
-        flyTo={flyTo}
-      />
-      {!draft && (
-        <>
-          <ul>
-            {event.zones.map((z) => (
-              <li key={z.id}>
-                <span>
-                  {z.name} · {z.capacity == null ? z.type : `crowd, up to ${z.capacity}`}
-                  {z.geo_polygon ? nearLabel(z) : " · frame outline only"}
-                </span>
-                {z.geo_polygon && (
-                  <button type="button" disabled={busy} onClick={() => setDraft(draftOf(z))}>
-                    Edit
-                  </button>
-                )}
-                <button type="button" disabled={busy} onClick={() => remove(z.id, z.name)}>
-                  Remove
-                </button>
-              </li>
-            ))}
-          </ul>
-          <button type="button" onClick={() => setDraft(newDraft())} disabled={event.video_sessions.length === 0}>
-            Draw a new zone
-          </button>
-        </>
-      )}
-      {draft && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void save();
-          }}
-        >
-          <label htmlFor="zone-name">Name</label>
-          <input id="zone-name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
-          <label htmlFor="zone-type">Type</label>
-          <select
-            id="zone-type"
-            value={draft.type}
-            onChange={(e) => setDraft({ ...draft, type: e.target.value as ZoneDraft["type"] })}
-          >
-            {ZONE_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-          <label htmlFor="zone-capacity">Capacity</label>
-          <input
-            id="zone-capacity"
-            inputMode="numeric"
-            placeholder="empty: alert on anyone entering"
-            value={draft.capacity}
-            onChange={(e) => setDraft({ ...draft, capacity: e.target.value })}
-          />
-          {!draft.zoneId && event.video_sessions.length > 1 && (
-            <>
-              <label htmlFor="zone-session">Watched by</label>
-              <select id="zone-session" value={sessionId} onChange={(e) => setSessionId(e.target.value)}>
-                {event.video_sessions.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.drone_name}
-                  </option>
+      {error && <p className="error m-0 text-sm">{error}</p>}
+      <ScrollArea className="min-h-0 flex-1">
+        <div className="flex flex-col gap-3 pr-3">
+          {places.length > 0 && (
+            <Label className="go-to flex items-center gap-2 text-muted-foreground">
+              Go to
+              <NativeSelect value="" onChange={(e) => goTo(e.target.value)} className="min-w-56">
+                <NativeSelectOption value="" disabled>
+                  Pick a station or the drone
+                </NativeSelectOption>
+                {places.map((p) => (
+                  <NativeSelectOption key={p.key} value={p.key}>
+                    {p.label}
+                  </NativeSelectOption>
                 ))}
-              </select>
+              </NativeSelect>
+            </Label>
+          )}
+          <SatelliteMap
+            drones={flying}
+            incidents={[]}
+            selectedId={null}
+            onSelect={() => {}}
+            zones={zones}
+            draft={draft}
+            onDraftChange={setDraft}
+            centre={centre}
+            flyTo={flyTo}
+          />
+          {!draft && (
+            <>
+              <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                {event.zones.map((z) => (
+                  <li key={z.id}>
+                    <Item asChild variant="outline" size="sm" className="bg-card">
+                      <div>
+                        <ItemContent className="gap-0.5">
+                          <ItemTitle className="font-semibold">{z.name}</ItemTitle>
+                          <ItemDescription>
+                            <span className="sr-only"> · </span>
+                            {z.capacity == null ? z.type : `crowd, up to ${z.capacity}`}
+                            {z.geo_polygon ? nearLabel(z) : " · frame outline only"}
+                          </ItemDescription>
+                        </ItemContent>
+                        <ItemActions>
+                          {z.geo_polygon && (
+                            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => setDraft(draftOf(z))}>
+                              Edit
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={busy}
+                            onClick={() => remove(z.id, z.name)}
+                          >
+                            Remove
+                          </Button>
+                        </ItemActions>
+                      </div>
+                    </Item>
+                  </li>
+                ))}
+              </ul>
+              <Button
+                type="button"
+                className="self-start"
+                onClick={() => setDraft(newDraft())}
+                disabled={event.video_sessions.length === 0}
+              >
+                Draw a new zone
+              </Button>
             </>
           )}
-          <p className="hint" style={{ gridColumn: "1 / -1" }}>
-            {problem ?? "Drag a corner to move it, click one to remove it. Click the map to add more."}
-          </p>
-          <div className="actions">
-            <button type="submit" disabled={busy || problem !== null}>
-              Save zone
-            </button>
-            <button type="button" disabled={busy} onClick={() => setDraft(null)}>
-              Cancel
-            </button>
-          </div>
-        </form>
-      )}
+          {draft && (
+            <form
+              className="flex flex-col gap-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void save();
+              }}
+            >
+              <div className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3 [&_[data-slot=native-select-wrapper]]:w-full">
+                <Label htmlFor="zone-name" className="text-muted-foreground">
+                  Name
+                </Label>
+                <Input id="zone-name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+                <Label htmlFor="zone-type" className="text-muted-foreground">
+                  Type
+                </Label>
+                <NativeSelect
+                  id="zone-type"
+                  className="w-full"
+                  value={draft.type}
+                  onChange={(e) => setDraft({ ...draft, type: e.target.value as ZoneDraft["type"] })}
+                >
+                  {ZONE_TYPES.map((t) => (
+                    <NativeSelectOption key={t} value={t}>
+                      {t}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+                <Label htmlFor="zone-capacity" className="text-muted-foreground">
+                  Capacity
+                </Label>
+                <Input
+                  id="zone-capacity"
+                  inputMode="numeric"
+                  placeholder="empty: alert on anyone entering"
+                  value={draft.capacity}
+                  onChange={(e) => setDraft({ ...draft, capacity: e.target.value })}
+                />
+                {!draft.zoneId && event.video_sessions.length > 1 && (
+                  <>
+                    <Label htmlFor="zone-session" className="text-muted-foreground">
+                      Watched by
+                    </Label>
+                    <NativeSelect
+                      id="zone-session"
+                      className="w-full"
+                      value={sessionId}
+                      onChange={(e) => setSessionId(e.target.value)}
+                    >
+                      {event.video_sessions.map((v) => (
+                        <NativeSelectOption key={v.id} value={v.id}>
+                          {v.drone_name}
+                        </NativeSelectOption>
+                      ))}
+                    </NativeSelect>
+                  </>
+                )}
+              </div>
+              <p className={problem ? "m-0 text-sm text-destructive" : "m-0 text-sm text-muted-foreground"}>
+                {problem ?? "Drag a corner to move it, click one to remove it. Click the map to add more."}
+              </p>
+              <div className="flex gap-2">
+                <Button type="submit" disabled={busy || problem !== null}>
+                  Save zone
+                </Button>
+                <Button type="button" variant="outline" disabled={busy} onClick={() => setDraft(null)}>
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          )}
+        </div>
+      </ScrollArea>
     </section>
   );
 }

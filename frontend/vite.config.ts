@@ -2,6 +2,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 
@@ -80,7 +81,7 @@ function liveFeedPlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), liveFeedPlugin()],
+  plugins: [react(), tailwindcss(), liveFeedPlugin()],
   resolve: {
     alias: {
       "@": path.resolve(path.dirname(fileURLToPath(import.meta.url)), "src"),

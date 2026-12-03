@@ -1,3 +1,88 @@
+@layer theme, base, components, utilities;
+/*
+ * Tailwind for the shadcn components, without its preflight reset: the dashboard's own App.css already styles the
+ * page and a reset would restyle all of it. Theme tokens and utilities only.
+ */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-alert-breach: var(--alert-breach);
+  --color-alert-crowding: var(--alert-crowding);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+/* Light tokens for the page, dark ones (the dashboard's navy panels) under .dark. */
+:root {
+  --radius: 0.75rem;
+  --background: #f4f4f5;
+  --foreground: #1a1a1a;
+  --card: #ffffff;
+  --card-foreground: #1a1a1a;
+  --popover: #ffffff;
+  --popover-foreground: #1a1a1a;
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #e2e8f0;
+  --accent-foreground: #0f172a;
+  --destructive: #dc2626;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  --ring: #2563eb;
+  --alert-breach: #f97316;
+  --alert-crowding: #38bdf8;
+}
+
+.dark {
+  --background: #0d1524;
+  --foreground: #f8fafc;
+  --card: #111b2e;
+  --card-foreground: #f8fafc;
+  --popover: #111b2e;
+  --popover-foreground: #f8fafc;
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+  --secondary: #162238;
+  --secondary-foreground: #f8fafc;
+  --muted: #162238;
+  --muted-foreground: #94a3b8;
+  --accent: #1a2a45;
+  --accent-foreground: #f8fafc;
+  --destructive: #f87171;
+  --border: #1f2d46;
+  --input: #1f2d46;
+  --ring: #3b82f6;
+  --alert-breach: #f97316;
+  --alert-crowding: #38bdf8;
+}
+
 :root {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   line-height: 1.5;
@@ -21,4 +106,39 @@ body {
 code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.9em;
+}
+
+/* The bits of Tailwind's preflight the shadcn components rely on, limited to them (data-slot) so the rest of the
+   dashboard keeps its own styles. In the base layer, so the components' utilities still win. */
+@layer base {
+  [data-slot] {
+    box-sizing: border-box;
+    border-color: var(--border);
+    outline-color: color-mix(in oklab, var(--ring) 50%, transparent);
+  }
+
+  p[data-slot] {
+    margin: 0;
+  }
+
+  button[data-slot],
+  input[data-slot],
+  select[data-slot] {
+    margin: 0;
+    padding: 0;
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    background-color: transparent;
+    border-radius: 0;
+  }
+
+  button[data-slot] {
+    cursor: pointer;
+    text-align: inherit;
+  }
+
+  button[data-slot]:disabled {
+    cursor: default;
+  }
 }

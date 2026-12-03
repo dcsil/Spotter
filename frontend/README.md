@@ -46,9 +46,23 @@ docker compose up -d --build frontend
 
 The dashboard is at http://localhost:5173. The image bakes `VITE_API_URL=http://localhost:8000` so the browser can reach the published API port on your machine.
 
+## Tests
+
+```sh
+npm test            # vitest run (all tests)
+npx vitest run src/components   # zones editor interaction tests only
+npx tsc -b          # type check, including the tests
+```
+
+Geometry tests run in Node. Component tests (`src/components/*.test.tsx`) opt in to jsdom with a `// @vitest-environment jsdom` docblock, use React Testing Library, mock `api/client`, and drive the real Leaflet map through `src/test/mapHarness.tsx` (fixed fake layout size; map events are fired on the real map instance). Corner dragging is tested at handler level (`dragend`), since jsdom cannot do a real pixel drag.
+
 ## Build
 
 ```sh
 npm run build
 npm run preview   # optional: serve dist locally
 ```
+
+## UI components
+
+The alerts rail and the zones editor are built from [shadcn/ui](https://ui.shadcn.com) components (Radix primitives, Tailwind v4) in `src/components/ui/`. Add more with `npx shadcn@latest add <name>` from this directory. Tailwind is loaded without its preflight reset (see `src/index.css`), so the rest of the dashboard keeps the styles in `App.css`. The navy panels use the `dark` token set (`.dark` in `index.css`); put `className="dark"` on a container to use it.
