@@ -1,5 +1,7 @@
 import Hls from "hls.js";
 import { useEffect, useState, type RefObject } from "react";
+import type { Drone, Zone } from "../api/types";
+import ZoneOverlay from "./ZoneOverlay";
 
 const fallbackSrc = import.meta.env.VITE_LIVE_FEED_URL ?? "/live-feed/dronecrowd-00112.mp4";
 const hlsBase = (import.meta.env.VITE_HLS_URL ?? "http://localhost:8888").replace(/\/$/, "");
@@ -14,11 +16,17 @@ export const hlsUrl = (streamPath: string) => `${hlsBase}/${streamPath.replace(/
 export default function LiveFeed({
   videoRef,
   streamPath,
+  zones = [],
+  drone,
 }: {
   videoRef?: RefObject<HTMLVideoElement | null>;
   /** The video session's `stream_path`, e.g. "drone1". Without one the demo clip plays. */
   streamPath?: string | null;
+  /** Drawn over the video from the drone's pose, only while the live stream plays (never over the demo clip). */
+  zones?: Zone[];
+  drone?: Drone;
 }) {
+  const [showZones, setShowZones] = useState(true);
   const [failed, setFailed] = useState(false);
   const [live, setLive] = useState(Boolean(streamPath) && Hls.isSupported());
 
@@ -66,6 +74,12 @@ export default function LiveFeed({
           onLoadedMetadata={startFromBeginning}
           onError={() => !live && setFailed(true)}
         />
+      )}
+      {live && videoRef && showZones && <ZoneOverlay videoRef={videoRef} zones={zones} drone={drone} />}
+      {live && zones.some((z) => z.geo_polygon) && (
+        <label className="zone-toggle">
+          <input type="checkbox" checked={showZones} onChange={(e) => setShowZones(e.target.checked)} /> Zones on video
+        </label>
       )}
     </section>
   );

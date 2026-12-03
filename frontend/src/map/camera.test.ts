@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type CameraPose, footprint, metres, poseOf, toGround } from "./camera";
+import { type CameraPose, footprint, metres, poseOf, toFrame, toGround } from "./camera";
 
 // Same cases as ml-workers/tests/test_camera.py, so the outline drawn here matches where the worker puts alerts.
 const HOME: [number, number] = [43.6629, -79.3957];
@@ -94,5 +94,29 @@ describe("poseOf", () => {
     expect(poseOf({ ...t, gimbal_pitch_deg: null })).toBeNull();
     expect(poseOf({ ...t, heading_deg: null })).toBeNull();
     expect(poseOf(null)).toBeNull();
+  });
+});
+
+describe("toFrame", () => {
+  it("is the inverse of toGround", () => {
+    for (const [yawDeg, pitchDeg] of [[0, -90], [308, -90], [90, -45], [200, -30]]) {
+      const p = pose({ yawDeg, pitchDeg });
+      for (const [x, y] of [[0.5, 0.5], [0.2, 0.8], [0.9, 0.7]]) {
+        const g = toGround(p, 70, ASPECT, x, y)!;
+        const f = toFrame(p, 70, ASPECT, g[0], g[1])!;
+        expect(f[0]).toBeCloseTo(x, 4);
+        expect(f[1]).toBeCloseTo(y, 4);
+      }
+    }
+  });
+
+  it("puts the ground under a straight-down drone at the frame centre", () => {
+    const f = toFrame(pose(), 70, ASPECT, HOME[0], HOME[1])!;
+    expect(f[0]).toBeCloseTo(0.5, 6);
+    expect(f[1]).toBeCloseTo(0.5, 6);
+  });
+
+  it("is null behind the camera", () => {
+    expect(toFrame(pose({ pitchDeg: 0, altitudeM: 1 }), 70, ASPECT, HOME[0] - 0.01, HOME[1])).toBeNull();
   });
 });
