@@ -1,0 +1,61 @@
+{
+ "start": "2026-12-03T02:30:20+00:00",
+ "stopped": "2026-12-03T03:03:10+00:00",
+ "last_sample": "2026-12-03T03:02:55+00:00",
+ "minutes_sampled": 32.6,
+ "samples": 29,
+ "alive_every_sample": {
+  "sim": true,
+  "adapter": true,
+  "worker": true
+ },
+ "rss_mb_first_last_max": {
+  "sim": [
+   47,
+   28,
+   47
+  ],
+  "adapter": [
+   45,
+   21,
+   45
+  ],
+  "worker": [
+   500,
+   219,
+   500
+  ]
+ },
+ "api_ms_median": 105,
+ "api_ms_max": 799,
+ "backend_restarts": 0,
+ "drone_moves": {
+  "sent": 7,
+  "arrived": 7
+ },
+ "detections": 4283,
+ "detections_with_ground_position": 4272,
+ "incidents": {
+  "zone_breach": 3430,
+  "crowding": 1
+ },
+ "capture_to_stored_s": {
+  "median": 1.14,
+  "p95": 9.68,
+  "max": 25.1
+ },
+ "worker_fps_median": 7.9,
+ "worker_fps_min": 6.9,
+ "tracebacks": {
+  "sim": {
+   "traceback": 0
+  },
+  "adapter": {
+   "traceback": 0
+  },
+  "worker": {
+   "traceback": 0
+  }
+ },
+ "worker_stale_pose_warnings": 72
+}
