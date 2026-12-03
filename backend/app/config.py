@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     s3_bucket: str = "spotter-snapshots"
 
     # Login and the worker key are refused until these are set.
+    # Comma-separated: every operator on the team logs in with their own Supabase account.
     supervisor_email: str = ""
     supabase_url: str = ""
     supabase_publishable_key: SecretStr | None = None

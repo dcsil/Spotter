@@ -83,6 +83,18 @@ def test_other_supabase_users_are_not_supervisors(api, supabase_token):
     assert api.get("/v1/auth/me", headers={"Authorization": f"Bearer {token}"}).status_code == 403
 
 
+def test_every_listed_supervisor_gets_in(api, supabase_token, monkeypatch):
+    monkeypatch.setenv("SUPERVISOR_EMAIL", "sup@spotter.dev, felix@spotter.ca ,laith@spotter.ca")
+    from app.config import get_settings
+
+    get_settings.cache_clear()
+    for email in ("sup@spotter.dev", "felix@spotter.ca", "laith@spotter.ca"):
+        token = supabase_token(email=email)
+        assert api.get("/v1/auth/me", headers={"Authorization": f"Bearer {token}"}).status_code == 200
+    token = supabase_token(email="another@spotter.dev")
+    assert api.get("/v1/auth/me", headers={"Authorization": f"Bearer {token}"}).status_code == 403
+
+
 def test_login_rejects_valid_but_unauthorized_supabase_user(api, supabase_token, monkeypatch):
     token = supabase_token(email="another@spotter.dev")
     monkeypatch.setattr(
