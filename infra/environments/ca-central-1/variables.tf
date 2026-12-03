@@ -41,7 +41,7 @@ variable "backend_domain_name" {
 }
 
 variable "cors_origins" {
-  description = "Browser origins the API accepts; the desktop app may not send one at all"
+  description = "Browser origins the API accepts: the local dev server (5173) and the desktop app, which serves the built dashboard from http://localhost:4173"
   type        = list(string)
   default     = ["http://localhost:5173"]
 }

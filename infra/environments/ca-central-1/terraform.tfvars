@@ -16,6 +16,6 @@ github_allowed_subjects = [
 
 backend_domain_name = "api.totallynotspying.ca"
 alb_certificate_arn = "arn:aws:acm:ca-central-1:431636668605:certificate/f0f8dbba-323b-4e6e-8fc3-83c61e0f0262"
-cors_origins        = ["http://localhost:5173"]
+cors_origins        = ["http://localhost:5173", "http://localhost:4173"]
 
 snapshot_retention_days = 30
