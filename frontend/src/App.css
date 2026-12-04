@@ -196,6 +196,35 @@ button:not([data-slot]):disabled {
   color: var(--muted-foreground);
 }
 
+/* New alert while the rail is closed: pulse the border and title red, then back to normal. */
+@keyframes alert-border-pulse {
+  0%,
+  100% {
+    border-color: var(--border);
+  }
+  50% {
+    border-color: #dc2626;
+  }
+}
+
+@keyframes alert-text-pulse {
+  0%,
+  100% {
+    color: var(--foreground);
+  }
+  50% {
+    color: #dc2626;
+  }
+}
+
+.alert-pulse {
+  animation: alert-border-pulse 1.5s ease-in-out infinite;
+}
+
+.alert-pulse-text {
+  animation: alert-text-pulse 1.5s ease-in-out infinite;
+}
+
 .detail-meta {
   margin: 0.25rem 0 0.75rem;
   font-size: 0.85rem;

@@ -49,6 +49,14 @@ export default function LiveFeed({
     return () => hls.destroy();
   }, [live, streamPath, videoRef]);
 
+  // A fatal error shows the clip, but the stream may recover (the publisher restarts between clips):
+  // retry the live feed every few seconds instead of sitting on the clip forever.
+  useEffect(() => {
+    if (live || !streamPath) return;
+    const retry = setTimeout(() => setLive(true), 5000);
+    return () => clearTimeout(retry);
+  }, [live, streamPath]);
+
   function startFromBeginning() {
     // Only the clip has a beginning; a live stream plays from its edge.
     if (live) return;

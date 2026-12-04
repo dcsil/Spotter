@@ -26,11 +26,13 @@ interface Props {
   drones: Drone[];
   /** Called after a zone is saved or removed, to reload the event's zones. */
   onChanged: () => Promise<void>;
+  /** Switch over to the fleet panel. */
+  onSwitch?: () => void;
   onClose: () => void;
 }
 
 /** Draw, edit and remove the zones the drone watches, on the satellite map. The worker picks changes up on its own. */
-export default function ZonesPanel({ token, event, drones, onChanged, onClose }: Props) {
+export default function ZonesPanel({ token, event, drones, onChanged, onSwitch, onClose }: Props) {
   const [stations, setStations] = useState<Station[]>([]);
   const [draft, setDraft] = useState<ZoneDraft | null>(null);
   const [sessionId, setSessionId] = useState(event.video_sessions[0]?.id ?? "");
@@ -109,7 +111,14 @@ export default function ZonesPanel({ token, event, drones, onChanged, onClose }:
       aria-label="Zones"
     >
       <div className="flex items-center justify-between gap-2">
-        <h2 className="m-0 text-xl font-semibold">Zones</h2>
+        <div className="flex items-center gap-1" role="group" aria-label="Panel">
+          <Button type="button" variant="secondary" size="sm" aria-pressed={true}>
+            Zones
+          </Button>
+          <Button type="button" variant="ghost" size="sm" aria-pressed={false} disabled={!onSwitch} onClick={onSwitch}>
+            Fleet
+          </Button>
+        </div>
         <Button type="button" variant="outline" size="sm" onClick={onClose}>
           Close
         </Button>
