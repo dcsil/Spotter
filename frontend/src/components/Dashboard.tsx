@@ -8,7 +8,7 @@ import DecisionControls from "./DecisionControls";
 import EventMapPanel from "./EventMapPanel";
 import IncidentDetail from "./IncidentDetail";
 import IncidentList from "./IncidentList";
-import LiveFeed from "./LiveFeed";
+import LiveFeed, { type FeedStatus } from "./LiveFeed";
 import ZonesPanel from "./ZonesPanel";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -16,6 +16,16 @@ import { ChevronsLeftIcon, ChevronsRightIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const eventId = import.meta.env.VITE_EVENT_ID ?? "evt_demo1";
+
+const pillLabels: Record<FeedStatus, string> = {
+  playing: "Live",
+  connecting: "Connecting",
+  waiting: "No live video",
+  lost: "Reconnecting",
+  none: "No drone",
+  unsupported: "No live video",
+  unavailable: "No live video",
+};
 
 export default function Dashboard({ token }: { token: string }) {
   const { supervisor, logout } = useAuth();
@@ -27,6 +37,7 @@ export default function Dashboard({ token }: { token: string }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [zonesOpen, setZonesOpen] = useState(false);
+  const [feedStatus, setFeedStatus] = useState<FeedStatus>("connecting");
   const seenAlertIds = useRef<Set<string> | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -75,8 +86,8 @@ export default function Dashboard({ token }: { token: string }) {
       <header className="dash-header">
         <h1>Supervisor dashboard</h1>
         <div className="user">
-          <span className="live-pill" aria-live="polite">
-            Live
+          <span className="live-pill" data-live={feedStatus === "playing"} aria-live="polite">
+            {pillLabels[feedStatus]}
           </span>
           <button type="button" aria-pressed={zonesOpen} disabled={!event} onClick={() => setZonesOpen((o) => !o)}>
             Zones
@@ -94,9 +105,11 @@ export default function Dashboard({ token }: { token: string }) {
       <div className="dash-body">
         <LiveFeed
           videoRef={videoRef}
-          streamPath={event?.video_sessions[0]?.stream_path}
+          streamPath={event ? (event.video_sessions[0]?.stream_path ?? null) : undefined}
+          failed={!event && !!eventError}
           zones={event?.zones ?? []}
           drone={drones.find((d) => d.id === event?.video_sessions[0]?.drone_id)}
+          onStatusChange={setFeedStatus}
         />
         {zonesOpen && event && (
           <ZonesPanel

@@ -39,6 +39,7 @@ CORE_API_URL=http://localhost:8000 SUPERVISOR_TOKEN=$TOKEN \
 
 # 3. The fake drone. Keep it running. --speedup flies faster than real time.
 uv run python -m adapter.footage_sim footage/walmart.json --speedup 4    # add --encoder h264_videotoolbox on a Mac
+# Add --clock to stamp the local time (HH:MM:SS.mmm) in the top-left corner, to measure the delay to the dashboard.
 
 # 4. The adapter, in another terminal, set up as for a real drone.
 CORE_API_URL=http://localhost:8000 DRONE_AGENT_KEY=<same as the backend> DRONE_ID=drn_01 \

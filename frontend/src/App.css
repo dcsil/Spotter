@@ -148,6 +148,10 @@ button:not([data-slot]):disabled {
   background: #38bdf8;
 }
 
+.live-pill[data-live="false"]::before {
+  background: #64748b;
+}
+
 .dash-body {
   position: relative;
   flex: 1 1 auto;
@@ -176,13 +180,34 @@ button:not([data-slot]):disabled {
   background: #0f172a;
 }
 
-.feed-empty {
+.live-feed video.dimmed {
+  opacity: 0.35;
+}
+
+.feed-status {
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #94a3b8;
+  margin: 0;
+  padding: 1rem;
+  text-align: center;
+  color: #e2e8f0;
+  font-size: 1.05rem;
+}
+
+.dev-clock {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  margin: 0;
+  padding: 0.25rem 0.6rem;
+  border-radius: 8px;
+  background: rgb(15 23 42 / 0.7);
+  color: #fff;
+  font: 600 1rem ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
 }
 
 .alert-detail {

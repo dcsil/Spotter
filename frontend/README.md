@@ -27,6 +27,23 @@ If sign-in shows **Not Found**, another app may be bound to port 8000 (check `cu
 3. Create an alert with `POST /v1/detections` (see `backend/README.md`; it needs the `X-Worker-Key` header). It shows up within about 2 seconds.
 4. Select it, then Dispatch or Dismiss (the reason is optional). It leaves the feed.
 
+## Live video
+
+The video panel plays the drone's stream from MediaMTX over HLS (`VITE_HLS_URL`, default `http://localhost:8888`). It needs MediaMTX running and a streaming drone, or the footage simulator (`drone-adapter/`, see its README). There is no stand-in clip: the dashboard never plays a training clip.
+
+When there is no picture it shows one of these messages instead:
+
+- "No drone assigned to this event."
+- "Connecting to live video…"
+- "No live video. Waiting for the drone to stream…"
+- "Live video lost. Reconnecting…"
+- "This browser can't play the live video."
+- "Event details unavailable."
+
+It checks `index.m3u8` every 5 seconds and starts playing by itself once the stream is up. The header pill follows the real video state: "Live", "Connecting", "Reconnecting", "No drone", or "No live video" (waiting, unsupported browser, or unavailable).
+
+In dev mode (`npm run dev`) the panel also shows a clock and the HLS latency. Run the simulator with `--clock` to compare it against the time stamped on the frames.
+
 ## Event map
 
 The dashboard always shows a site map for the video session on screen. If a supervisor uploaded one, it is the reference frame photo with the monitored-area border drawn over it (green outline). Otherwise it falls back to the sample SVGs `public/maps/field.svg` (drone1) and `public/maps/crowd.svg` (drone2), or a session's fixed `map.image` URL. Alerts with a `map_point` (fractions 0..1 of the map) get a clickable dot; alerts without one fall back to the zone pin.
