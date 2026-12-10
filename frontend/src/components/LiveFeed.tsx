@@ -164,7 +164,7 @@ export default function LiveFeed({
 
 const pad = (n: number, width = 2) => String(n).padStart(width, "0");
 
-/** HH:MM:SS.mmm in local time, to compare against the clock the simulator burns into its frames. */
+/** HH:MM:SS.mmm in local time. */
 export const clockText = (d: Date) =>
   `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
 

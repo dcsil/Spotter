@@ -42,7 +42,7 @@ When there is no picture it shows one of these messages instead:
 
 It checks `index.m3u8` every 5 seconds and starts playing by itself once the stream is up. The header pill follows the real video state: "Live", "Connecting", "Reconnecting", "No drone", or "No live video" (waiting, unsupported browser, or unavailable).
 
-In dev mode (`npm run dev`) the panel also shows a clock and the HLS latency. Run the simulator with `--clock` to compare it against the time stamped on the frames.
+In dev mode (`npm run dev`) the panel also shows a clock and the HLS latency.
 
 ## Event map
 

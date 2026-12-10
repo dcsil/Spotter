@@ -18,10 +18,8 @@ from adapter.footage_sim import (
     card,
     frame_size,
     load_site,
-    make_sink,
     parse_srt,
     reachable_candidates,
-    stamp_clock,
     whip_url,
 )
 from adapter.geo import distance_m
@@ -166,33 +164,6 @@ def test_card_draws_text_on_a_dark_frame():
     y = frame[: 320 * 180]
     assert y.count(0xEB) > 500 and y.count(0x14) > 320 * 180 // 2
     assert card(320, 180, ["IN FLIGHT"]) != card(320, 180, ["HOVERING"])
-
-
-def test_clock_stamp_only_changes_the_top_left_corner():
-    w, h = 640, 360  # 2x scale: a 150 x 22 box
-    frame = bytes([0x60]) * (w * h) + bytes([0x30]) * (w * h // 2)
-    stamped = stamp_clock(frame, w, h, "12:34:56.789")
-    assert len(stamped) == len(frame) == frame_size(w, h)
-    y, u, v = stamped[: w * h], stamped[w * h : w * h * 5 // 4], stamped[w * h * 5 // 4 :]
-    changed = {(i % w, i // w) for i in range(w * h) if y[i] != frame[i]}
-    assert max(x for x, _ in changed) < w // 4 and max(r for _, r in changed) < h // 8
-    assert y.count(0xEB) > 100 and y.count(0x10) > 100  # white text on a dark box
-    for plane in (u, v):  # chroma grey in the box only
-        changed = [i for i in range(len(plane)) if plane[i] != 0x30]
-        assert changed and all(i % (w // 2) < w // 8 and i // (w // 2) < h // 16 for i in changed)
-        assert all(plane[i] == 0x80 for i in changed)
-    assert stamp_clock(frame, w, h, "12:34:56.789") != stamp_clock(frame, w, h, "12:34:57.789")
-    assert len(stamp_clock(frame, w, h)) == len(frame)  # now, by default
-
-
-def test_make_sink_stamps_frames_only_with_the_clock_on():
-    w, h = 640, 360
-    frame = bytes([0x60]) * (w * h) + bytes([0x30]) * (w * h // 2)
-    sent = []
-    make_sink(sent.append, w, h, clock=True)(frame)
-    make_sink(sent.append, w, h)(frame)
-    assert sent[0] != frame and len(sent[0]) == len(frame)
-    assert sent[1] is frame
 
 
 def test_video_shows_a_card_in_flight_and_the_station_clip_on_arrival(site):

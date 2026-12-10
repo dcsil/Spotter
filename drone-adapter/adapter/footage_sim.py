@@ -10,7 +10,7 @@ Video works as in the real app: it starts when the adapter connects to the telem
 (WHIP) to http://<WHIP server or that machine>:8889/<drone name>/whip, i.e. MediaMTX, where the ML worker reads it.
 
 Usage (from drone-adapter/, with MediaMTX running and the replay service stopped, as it also publishes drone1):
-  uv run python -m adapter.footage_sim footage/walmart.json [--speedup 3] [--clock]
+  uv run python -m adapter.footage_sim footage/walmart.json [--speedup 3]
   uv run python -m adapter.footage_sim footage/walmart.json --print-stations   # stations for the Core API
 """
 
@@ -26,7 +26,6 @@ import subprocess
 import threading
 import time
 from dataclasses import dataclass
-from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -309,38 +308,6 @@ def card(width: int, height: int, lines: list[str]) -> bytes:
     return bytes(y) + chroma
 
 
-def stamp_clock(frame: bytes, width: int, height: int, text: str | None = None) -> bytes:
-    """The yuv420p frame with the local time (HH:MM:SS.mmm) in white on a dark box in its top-left corner.
-
-    Next to a clock on the dashboard, one screenshot shows the delay from here to the screen.
-    """
-    text = text or datetime.now().strftime("%H:%M:%S.%f")[:-3]
-    s = max(1, height // 180)
-    pad = 2 * s
-    text = text[: max(0, (width - 2 * pad + s) // (6 * s))]
-    # Even sides, so the box covers whole chroma samples.
-    box_w = min(width, (len(text) * 6 * s - s + 2 * pad + 1) // 2 * 2)
-    box_h = min(height, (7 * s + 2 * pad + 1) // 2 * 2)
-    out = bytearray(frame)
-    for row in range(box_h):
-        out[row * width : row * width + box_w] = b"\x10" * box_w
-    for i, ch in enumerate(text):
-        for r, glyph_row in enumerate(_GLYPHS.get(ch, _GLYPHS[" "]).split("|")):
-            for c, bit in enumerate(glyph_row):
-                if bit != "#":
-                    continue
-                x0 = pad + (i * 6 + c) * s
-                for dy in range(s):
-                    start = (pad + r * s + dy) * width + x0
-                    out[start : start + s] = b"\xeb" * s
-    cw = width // 2
-    for plane in (width * height, width * height + cw * (height // 2)):  # U then V: grey, so the box isn't tinted
-        for row in range(box_h // 2):
-            start = plane + row * cw
-            out[start : start + box_w // 2] = b"\x80" * (box_w // 2)
-    return bytes(out)
-
-
 def frame_size(width: int, height: int) -> int:
     return width * height + 2 * (width // 2) * (height // 2)
 
@@ -590,13 +557,6 @@ class Video:
             self._clip.close()
 
 
-def make_sink(publisher, width: int, height: int, clock: bool = False):
-    """Where the video loop sends frames: the publisher, with the local time stamped on each frame if clock."""
-    if not clock:
-        return publisher
-    return lambda frame: publisher(stamp_clock(frame, width, height))
-
-
 def put_stations(site: Site, api: str, token: str, event_id: str) -> None:
     with httpx.Client(base_url=api, headers={"Authorization": f"Bearer {token}"}, timeout=10) as client:
         for s in site.stations:
@@ -622,7 +582,6 @@ def main() -> None:
     ap.add_argument("--fps", type=float, default=30000 / 1001)
     ap.add_argument("--encoder", choices=["libx264", "h264_videotoolbox"], default="libx264")
     ap.add_argument("--no-video", action="store_true", help="telemetry and commands only")
-    ap.add_argument("--clock", action="store_true", help="stamp the local time on every frame, to measure the delay")
     ap.add_argument("--print-stations", action="store_true", help="print the stations as the Core API takes them")
     ap.add_argument(
         "--put-stations",
@@ -659,7 +618,7 @@ def main() -> None:
             publisher = Publisher(
                 whip_url(args.whip_server, client_ip, args.name), width, height, args.fps, args.encoder
             )
-            video = Video(drone, make_sink(publisher, width, height, args.clock), width, height)
+            video = Video(drone, publisher, width, height)
             started.append((video, publisher))
         threading.Thread(target=video.run, args=(args.fps, stop), daemon=True).start()
 
