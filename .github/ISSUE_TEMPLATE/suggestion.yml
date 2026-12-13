@@ -1,0 +1,47 @@
+name: Suggestion
+description: An idea for a new feature or a change to an existing one.
+title: "[Suggestion] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. We reply to every new issue within 2 business days, and tell you whether we'll build it, need more detail, or are deferring it and why.
+
+        Spotter is built for crowd safety. Suggestions that identify or track specific people (for example face recognition) won't be accepted.
+  - type: dropdown
+    id: role
+    attributes:
+      label: Who would use this?
+      options:
+        - Event safety supervisor
+        - Drone pilot
+        - Developer or self-hoster
+        - Someone else
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: Describe the situation, for example "at a festival gate I can't tell how many people are queued".
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like Spotter to do?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What do you do today instead?
+      description: Workarounds or other tools you've tried.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I searched existing issues and known limitations.
+          required: true
