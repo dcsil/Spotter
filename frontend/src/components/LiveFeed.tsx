@@ -11,12 +11,21 @@ export const PROBE_MS = 5000;
 /** Where MediaMTX serves a session's path as HLS. */
 export const hlsUrl = (streamPath: string) => `${hlsBase}/${streamPath.replace(/^\//, "")}/index.m3u8`;
 
-export type FeedStatus = "none" | "connecting" | "waiting" | "playing" | "lost" | "unsupported" | "unavailable";
+export type FeedStatus =
+  | "none"
+  | "connecting"
+  | "waiting"
+  | "playing"
+  | "stalled"
+  | "lost"
+  | "unsupported"
+  | "unavailable";
 
 export const feedMessages: Record<Exclude<FeedStatus, "playing">, string> = {
   none: "No drone assigned to this event.",
   connecting: "Connecting to live video…",
   waiting: "No live video. Waiting for the drone to stream…",
+  stalled: "Live video stalled.",
   lost: "Live video lost. Reconnecting…",
   unsupported: "This browser can't play the live video.",
   unavailable: "Event details unavailable.",
@@ -95,6 +104,11 @@ export default function LiveFeed({
       setStatus("playing");
     };
 
+    const onStall = () => {
+      if (gaveUp) return;
+      setStatus((s) => (s === "playing" ? "stalled" : s));
+    };
+
     const check = () => {
       fetch(url, { cache: "no-store", signal: abort.signal })
         .then((r) => r.ok, () => false)
@@ -110,7 +124,7 @@ export default function LiveFeed({
       // Stopped but still attached, so the last frame stays (dimmed) behind the message until a new player starts.
       hls.stopLoad();
       video.pause();
-      setStatus((s) => (s === "playing" || s === "lost" ? "lost" : "waiting"));
+      setStatus((s) => (s === "playing" || s === "stalled" || s === "lost" ? "lost" : "waiting"));
       probe = setTimeout(check, PROBE_MS);
     };
 
@@ -118,7 +132,11 @@ export default function LiveFeed({
       manifestLoaded = true;
     });
     hls.on(Hls.Events.ERROR, (_, data) => {
-      if (!data.fatal || gaveUp) return;
+      if (gaveUp) return;
+      if (!data.fatal) {
+        if (data.details === Hls.ErrorDetails.BUFFER_STALLED_ERROR) onStall();
+        return;
+      }
       if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !mediaRetried) {
         mediaRetried = true;
         hls.recoverMediaError();
@@ -130,6 +148,7 @@ export default function LiveFeed({
       }
     });
     video.addEventListener("playing", onPlaying);
+    video.addEventListener("waiting", onStall);
     hls.loadSource(url);
     hls.attachMedia(video);
     void video.play().catch(() => {});
@@ -137,6 +156,7 @@ export default function LiveFeed({
       abort.abort();
       clearTimeout(probe);
       video.removeEventListener("playing", onPlaying);
+      video.removeEventListener("waiting", onStall);
       hls.destroy();
       hlsRef.current = null;
     };

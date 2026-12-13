@@ -36,11 +36,12 @@ When there is no picture it shows one of these messages instead:
 - "No drone assigned to this event."
 - "Connecting to live video…"
 - "No live video. Waiting for the drone to stream…"
+- "Live video stalled."
 - "Live video lost. Reconnecting…"
 - "This browser can't play the live video."
 - "Event details unavailable."
 
-It checks `index.m3u8` every 5 seconds and starts playing by itself once the stream is up. The header pill follows the real video state: "Live", "Connecting", "Reconnecting", "No drone", or "No live video" (waiting, unsupported browser, or unavailable).
+It checks `index.m3u8` every 5 seconds and starts playing by itself once the stream is up. The header pill follows the real video state: "Live", "Connecting", "Stalled", "Reconnecting", "No drone", or "No live video" (waiting, unsupported browser, or unavailable).
 
 In dev mode (`npm run dev`) the panel also shows a clock and the HLS latency.
 

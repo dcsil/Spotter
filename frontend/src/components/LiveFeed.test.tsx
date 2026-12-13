@@ -11,6 +11,7 @@ const { FakeHls, players } = vi.hoisted(() => {
     static isSupported = vi.fn(() => true);
     static Events = { ERROR: "hlsError", MANIFEST_PARSED: "hlsManifestParsed" };
     static ErrorTypes = { NETWORK_ERROR: "networkError", MEDIA_ERROR: "mediaError", OTHER_ERROR: "otherError" };
+    static ErrorDetails = { BUFFER_STALLED_ERROR: "bufferStalledError" };
     latency = 0;
     handlers = new Map<string, ((event: string, data: unknown) => void)[]>();
     loadSource = vi.fn();
@@ -315,12 +316,41 @@ describe("stream drops while playing", () => {
     expect(message()).toBeNull();
   });
 
-  it("ignores non-fatal errors", () => {
+  it("ignores non-fatal errors that are not a stall", () => {
     const { video } = setup();
     playLive(video);
     act(() => player().emit(FakeHls.Events.ERROR, { fatal: false, type: FakeHls.ErrorTypes.NETWORK_ERROR }));
     expect(player().startLoad).not.toHaveBeenCalled();
     expect(message()).toBeNull();
+  });
+
+  it("says the stream stalled instead of staying live, then plays again", () => {
+    const { video } = setup();
+    playLive(video);
+    act(() =>
+      player().emit(FakeHls.Events.ERROR, {
+        fatal: false,
+        type: FakeHls.ErrorTypes.MEDIA_ERROR,
+        details: FakeHls.ErrorDetails.BUFFER_STALLED_ERROR,
+      }),
+    );
+    expect(message()).toBe("Live video stalled.");
+    expect(onStatusChange).toHaveBeenLastCalledWith("stalled");
+    expect(video).toHaveClass("dimmed");
+    expect(player().stopLoad).not.toHaveBeenCalled();
+    startsPlaying(video);
+    expect(message()).toBeNull();
+    expect(onStatusChange).toHaveBeenLastCalledWith("playing");
+  });
+
+  it("treats the video waiting as a stall only after it has been playing", () => {
+    const { video } = setup();
+    act(() => void video.dispatchEvent(new Event("waiting")));
+    expect(onStatusChange).toHaveBeenLastCalledWith("connecting");
+    playLive(video);
+    act(() => void video.dispatchEvent(new Event("waiting")));
+    expect(onStatusChange).toHaveBeenLastCalledWith("stalled");
+    expect(message()).toBe("Live video stalled.");
   });
 });
 

@@ -21,6 +21,7 @@ const pillLabels: Record<FeedStatus, string> = {
   playing: "Live",
   connecting: "Connecting",
   waiting: "No live video",
+  stalled: "Stalled",
   lost: "Reconnecting",
   none: "No drone",
   unsupported: "No live video",
