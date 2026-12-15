@@ -35,3 +35,7 @@ Each component's README gets its own setup steps as its PR lands.
 - `main` is protected: open a PR, link the issue, get one approval.
 - Never commit `.env`, footage or model weights. `.gitignore` blocks the usual file types.
 - Known limitations go in `LIMITATIONS.md` as we hit them (#15).
+
+## License
+
+Spotter is licensed under the [GNU Affero General Public License v3.0](LICENSE). It builds on Ultralytics YOLO, which uses the same license.
