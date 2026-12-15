@@ -1,6 +1,13 @@
 # Known limitations
 
-This file tracks deliberate simplifications and open gaps for Demo 1. See #15.
+This file tracks deliberate simplifications and open gaps in the beta. See #15.
+
+## Not in the beta
+
+- Spotter runs from source with Docker Compose. There is no installer or packaged desktop app.
+- Alerts only appear in the dashboard. Nothing is sent by text message, email or push notification.
+- The dashboard shows one event, set when it is built (`VITE_EVENT_ID`). Past events and their alerts can't be browsed from it.
+- There is no error tracking, and nobody is alerted when a component stops. The deployed API logs to CloudWatch; the worker and drone adapter log to their terminal.
 
 ## Data tier / schema (#9)
 
@@ -21,7 +28,7 @@ This file tracks deliberate simplifications and open gaps for Demo 1. See #15.
 
 ## API (#10)
 
-- One authorized supervisor email, set in `.env`; other Supabase users cannot access supervisor endpoints. Broader organization/event roles are not implemented.
+- Supervisors are the comma-separated emails in `SUPERVISOR_EMAIL` (`.env`); other Supabase users cannot access supervisor endpoints. Broader organization/event roles are not implemented.
 - The backend login proxy returns a Supabase access token but does not implement refresh/logout endpoints. Sign in again when it expires, or use Supabase client session management.
 - JWT verification uses Supabase asymmetric signing keys (ES256/RS256); legacy shared-secret signing is not supported. Already-issued tokens remain valid until expiry unless signing keys are revoked.
 - Snapshot storage remains configured separately from the database; switching PostgreSQL to Supabase does not migrate JPEG objects.
@@ -37,8 +44,8 @@ This file tracks deliberate simplifications and open gaps for Demo 1. See #15.
 
 ## Detection worker (#8)
 
-- Pretrained COCO model (yolo11n): it finds no people in straight-down footage, so Demo 1 clips must be filmed at an angle. A drone-trained model (e.g. VisDrone) is a Demo 2 item.
-- Ultralytics YOLO is AGPL-3.0. Fine for the course; a commercial build needs a licence or an Apache-2.0 model such as YOLOX.
+- The default model (`yolo11n.pt`, trained on COCO) finds no people in straight-down footage. Straight-down crowds need our DroneCrowd fine-tune, set with `MODEL_PATH`; its weights are not published yet (#79).
+- Ultralytics YOLO is AGPL-3.0, so Spotter is too (see `LICENSE`). A closed-source build would need an Ultralytics licence or an Apache-2.0 model such as YOLOX.
 - Frame-outline zones (seeded, and every zone on a replay) still drift when the drone moves. Ground zones need a fresh drone pose (under 3 s old); without one they are not watched, and the worker logs it once per zone.
 - A ground zone is only watched where the camera sees the ground: the part outside the view, above the horizon or beyond 1 km is not. The snapshot outline is projected with the pose at the time of the alert, so edges behind the camera are left out.
 - Zone edits and deletes reach the worker within about 2 s. Deleting a zone keeps it in the database (incidents refer to it); a seeded zone a supervisor deleted stays deleted when the API is re-seeded.
