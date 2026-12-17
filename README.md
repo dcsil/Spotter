@@ -19,16 +19,56 @@ Spotter is a CSC491 capstone project at the University of Toronto, now in beta. 
 
 Folder names follow the TSADS technical spec. Components only talk through `contracts/`: the dashboard, worker and drone adapter call the API, and only the API touches the database and storage.
 
-## Run it locally
+## First-time setup
 
-Needs Docker and [uv](https://docs.astral.sh/uv/).
+Needs Docker Desktop, [uv](https://docs.astral.sh/uv/), and ffmpeg (`brew install ffmpeg` on a Mac). No Node: the dashboard ships as a Docker container. Everything runs on your machine — the one cloud dependency is Supabase, used only for sign-in.
+
+**1. Clone and configure.**
 
 ```sh
-cp .env.example .env        # then fill in the change-me values
-docker compose up -d
+git clone https://github.com/dcsil/Spotter.git && cd Spotter
+cp .env.example .env
 ```
 
-Each component's README gets its own setup steps as its PR lands.
+In `.env`: set `WORKER_API_KEY` and `DRONE_AGENT_KEY` to random secrets (`openssl rand -hex 32` each), and leave `DATABASE_URL`/`DIRECT_URL` commented out so the backend uses the local Postgres container.
+
+**2. Sign-in (Supabase).** Spotter verifies logins against a Supabase project; a free one takes a few minutes:
+
+1. At [supabase.com](https://supabase.com), create an account and a new project (any region; remember the database password, though you won't need it).
+2. In **Authentication → Users**, click **Add user**, enter the email and password you want to sign in with, and enable **Auto Confirm User**.
+3. In **Project Settings → API**, copy the **Project URL** into `SUPABASE_URL` and the **publishable key** into `SUPABASE_PUBLISHABLE_KEY` in `.env`.
+4. Set `SUPERVISOR_EMAIL` in `.env` to the email you added (comma-separate several if a team signs in).
+
+If login later answers "Supabase authentication is not configured", the URL or publishable key is missing or wrong.
+
+**3. Start the backend stack.**
+
+```sh
+docker compose up -d
+curl localhost:8000/health     # expect {"status":"ok"} once the backend has migrated and seeded
+```
+
+This starts Postgres, snapshot storage, the API, the dashboard (http://localhost:5173) and the media gateway. If port 8000 or 5432 is already taken, set `BACKEND_PORT`/`POSTGRES_PORT` in `.env` (match `VITE_API_URL` if you move the API).
+
+**4. Footage.** Download the four drone clips and their `.SRT` telemetry files from the shared drive folder — `<DRIVE LINK>` — into a folder named exactly `Walmart Drone footage ` at the repo root. Filenames must stay as they are: `drone-adapter/footage/walmart.json` references them, and each clip needs its `.SRT` beside it. The simulator refuses to start without both.
+
+**5. Model weights.**
+
+```sh
+./scripts/fetch_models.sh
+```
+
+This downloads the DroneCrowd fine-tune (needed for straight-down drone footage — the base YOLO model detects nothing from above) and verifies its checksum. Then in `.env`: `MODEL_PATH=../data/dronecrowd/topdown-overnight.pt` and `IMGSZ=1920`.
+
+**6. Fly.** The supervisor keeps the detection worker and drone adapter running, restarting either within seconds if it crashes:
+
+```sh
+python3 scripts/supervise.py --sim footage/walmart.json --speedup 4
+```
+
+Per-process output is in `logs/`; Ctrl-C stops everything.
+
+**7. Your first alert.** Open http://localhost:5173 and sign in with the user from step 2. Then: **Controls → Zones** and draw a restricted zone on the map near a station; **Controls → Fleet**, pick the drone and fly it to that station (the feed follows it); when a person stands inside your zone for a moment, the Alerts pill pulses red — open it, see the breach pinned on the map with a snapshot, and confirm or dismiss it.
 
 ## Contributing
 
