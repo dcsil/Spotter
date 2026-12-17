@@ -1,0 +1,197 @@
+---
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/500.css';
+import '@fontsource/inter/600.css';
+import '@fontsource/inter/700.css';
+import '../styles/landing.css';
+---
+
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Spotter — crowd safety for live events</title>
+		<meta
+			name="description"
+			content="Spotter flies a drone over a venue, watches for crowding and closed-off areas, and pins every alert on a live map."
+		/>
+		<link rel="icon" href="/favicon.svg" />
+	</head>
+	<body>
+		<header class="nav">
+			<div class="wrap nav-inner">
+				<a class="brand" href="#top" aria-label="Spotter">
+					<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+						<circle cx="14" cy="14" r="12" fill="none" stroke="#2f5bff" stroke-width="1.8"></circle>
+						<circle cx="14" cy="14" r="4" fill="none" stroke="#2f5bff" stroke-width="1.8"></circle>
+						<path d="M14 2.5v4.2M14 21.3v4.2M2.5 14h4.2M21.3 14h4.2" stroke="#2f5bff" stroke-width="1.8" stroke-linecap="round"></path>
+						<circle cx="14" cy="14" r="1.6" fill="#2f5bff"></circle>
+					</svg>
+					Spotter
+				</a>
+				<nav class="nav-links" aria-label="Page">
+					<a href="#how">How it works</a>
+					<a href="#results">Results</a>
+					<a href="#privacy">Privacy</a>
+					<a class="btn btn-primary" href="#demo">Book a demo</a>
+				</nav>
+			</div>
+		</header>
+
+		<main id="top">
+			<div class="wrap hero">
+				<div>
+					<p class="eyebrow">CROWD SAFETY FOR LIVE EVENTS</p>
+					<h1>See crowd risk from above. Send help to the exact spot.</h1>
+					<p class="lede">
+						Spotter flies a drone over your venue, watches for crowding and people in closed-off areas, and pins every alert on a live map. Your supervisor confirms it and sends the nearest guard.
+					</p>
+					<div class="actions">
+						<a class="btn btn-primary" href="#demo">Book a demo</a>
+						<a class="btn btn-ghost" href="#how">See how it works</a>
+					</div>
+					<p class="fine">No facial recognition. Works with DJI drones.</p>
+				</div>
+
+				<figure class="stage">
+					<svg class="map" viewBox="0 0 640 520" role="img" aria-label="Satellite view of a parking lot with a watched zone and alert dots">
+						<defs>
+							<linearGradient id="lot" x1="0" y1="0" x2="1" y2="1">
+								<stop offset="0" stop-color="#c5ced8"></stop>
+								<stop offset="1" stop-color="#8e9bab"></stop>
+							</linearGradient>
+							<pattern id="stalls" width="28" height="16" patternUnits="userSpaceOnUse">
+								<rect width="28" height="16" fill="#b7c2ce"></rect>
+								<rect x="1" y="2" width="10" height="5" rx="1" fill="#6d7886"></rect>
+								<rect x="15" y="8" width="10" height="5" rx="1" fill="#7b8794"></rect>
+							</pattern>
+						</defs>
+						<rect width="640" height="520" fill="url(#lot)"></rect>
+						<rect x="36" y="40" width="250" height="200" fill="#d7dee6"></rect>
+						<rect x="70" y="70" width="180" height="120" fill="#eef2f6"></rect>
+						<g fill="url(#stalls)">
+							<rect x="300" y="70" width="250" height="300" transform="rotate(8 425 220)"></rect>
+						</g>
+						<g fill="#9aa6b2">
+							<rect x="40" y="280" width="220" height="18"></rect>
+							<rect x="40" y="320" width="180" height="14"></rect>
+							<rect x="40" y="360" width="200" height="14"></rect>
+						</g>
+						<polygon points="250,120 520,90 560,340 300,390" fill="rgba(47,91,255,0.08)" stroke="#2ee6e6" stroke-width="3"></polygon>
+						<g>
+							<circle cx="390" cy="180" r="7" fill="#f5a524"></circle>
+							<circle cx="430" cy="210" r="7" fill="#f5a524"></circle>
+							<circle cx="410" cy="250" r="8" fill="#ef4444"></circle>
+							<circle cx="360" cy="230" r="7" fill="#14b8a6"></circle>
+							<circle cx="470" cy="240" r="7" fill="#f5a524"></circle>
+							<circle cx="450" cy="280" r="7" fill="#f5a524"></circle>
+						</g>
+					</svg>
+					<div class="stage-ui">
+						<span class="btn btn-primary">Confirm</span>
+						<span class="btn btn-ghost">Dismiss</span>
+					</div>
+					<svg class="inset" viewBox="0 0 148 96" aria-hidden="true">
+						<rect width="148" height="96" fill="#1b2433"></rect>
+						<g fill="#f2c14e">
+							<rect x="18" y="22" width="16" height="8" rx="1"></rect>
+							<rect x="40" y="22" width="16" height="8" rx="1"></rect>
+							<rect x="62" y="22" width="16" height="8" rx="1"></rect>
+							<rect x="18" y="48" width="16" height="8" rx="1"></rect>
+							<rect x="40" y="48" width="16" height="8" rx="1"></rect>
+							<rect x="84" y="48" width="16" height="8" rx="1"></rect>
+							<rect x="18" y="70" width="16" height="8" rx="1"></rect>
+							<rect x="62" y="70" width="16" height="8" rx="1"></rect>
+						</g>
+						<rect x="108" y="18" width="22" height="14" fill="#3b82f6"></rect>
+					</svg>
+					<figcaption class="caption">
+						From our own test flight over a parking lot at night. Imagery © Esri, Maxar, Earthstar Geographics.
+					</figcaption>
+				</figure>
+			</div>
+
+			<div class="band">
+				<div class="wrap truths">
+					<p>Counts people. Never identifies them.</p>
+					<p>Alerts land on a real map, not just a video frame.</p>
+					<p>A person decides on every alert.</p>
+				</div>
+			</div>
+
+			<section id="how">
+				<div class="wrap">
+					<h2>How it works</h2>
+					<div class="steps">
+						<article class="card">
+							<div class="num">1</div>
+							<h3>Put a drone on station</h3>
+							<p>Pick a watch station on the dashboard. The drone flies there, holds position and streams video. Your pilot can take over at any time.</p>
+						</article>
+						<article class="card">
+							<div class="num">2</div>
+							<h3>Spotter watches the crowd</h3>
+							<p>Our models find people from above and flag a zone that goes over capacity, or anyone who walks into a closed-off area.</p>
+						</article>
+						<article class="card">
+							<div class="num">3</div>
+							<h3>You decide, guards move</h3>
+							<p>Each alert arrives with a snapshot and a pin on the map. Confirm it and the nearest guard is told where to go. Dismiss it and nothing happens.</p>
+						</article>
+					</div>
+				</div>
+			</section>
+
+			<section class="results" id="results">
+				<div class="wrap">
+					<h2>What we’ve tested</h2>
+					<p class="sub">Numbers from our own test footage, not a lab benchmark.</p>
+					<div class="stats">
+						<div class="stat">
+							<strong>2.8 m</strong>
+							<span>Median error placing a landmark on the map, from a test flight over a parking lot.</span>
+						</div>
+						<div class="stat">
+							<strong>25 of 32</strong>
+							<span>Entries into a closed zone that raised an alert, on the same clip, three runs in a row.</span>
+						</div>
+						<div class="stat">
+							<strong>0.58 s</strong>
+							<span>Median time from a person stepping into the zone to the alert, after a short hold so a glancing step does not count.</span>
+						</div>
+					</div>
+				</div>
+			</section>
+
+			<section id="privacy">
+				<div class="wrap privacy-grid">
+					<h2>Privacy</h2>
+					<ul>
+						<li>Spotter counts people. It does not identify them, and it does not do facial recognition.</li>
+						<li>A supervisor confirms or dismisses every alert. Nothing is sent on its own.</li>
+						<li>The live picture is for the team at the venue. It is not a public stream.</li>
+					</ul>
+				</div>
+			</section>
+
+			<section id="demo">
+				<div class="wrap">
+					<div class="demo">
+						<div>
+							<h2>Book a demo</h2>
+							<p>We’ll walk through a live alert on our own test footage: a closed zone, a pin on the map, and a confirm or dismiss.</p>
+						</div>
+						<a class="btn btn-primary" href="/docs/getting-started/">Read the beta guide</a>
+					</div>
+				</div>
+			</section>
+		</main>
+
+		<footer>
+			<div class="wrap">
+				<span>Spotter beta</span>
+				<a href="/overview/promo/">Documentation</a>
+			</div>
+		</footer>
+	</body>
+</html>

@@ -112,3 +112,8 @@ variable "drone_agent_key" {
   type        = string
   sensitive   = true
 }
+
+variable "beta_site_domain" {
+  description = "Public domain for the beta site (CNAME in Cloudflare, DNS-only)"
+  type        = string
+}

@@ -1,0 +1,166 @@
+---
+title: Setup
+description: How to install, configure and launch the Spotter beta from scratch.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+This is the complete clean-machine walkthrough, for someone who has never seen the code. Follow the steps in order; each says what you should see when it works and what to do when it doesn't. The [tutorial](/tutorial/) follows this guide exactly.
+
+**Time:** about 30 minutes plus downloads. **You will end with:** the dashboard open in a browser, a simulated drone flying real footage, and a confirmed alert on the satellite map.
+
+<Aside type="note">There is no installer or packaged app in the beta — it runs from source with Docker Compose. Alerts only appear in the dashboard; nothing is sent by text, email, or push notification. The dashboard is built for one event, chosen when that build is made.</Aside>
+
+## Prerequisites
+
+| Need | Get it | Check |
+|---|---|---|
+| Docker Desktop | https://www.docker.com/products/docker-desktop/ | `docker ps` prints a table (empty is fine) |
+| uv | https://docs.astral.sh/uv/ | `uv --version` |
+| ffmpeg | macOS: `brew install ffmpeg` · Windows/Linux: https://ffmpeg.org/download.html | `ffmpeg -version` |
+| Git | — | `git --version` |
+
+No Node.js or Python install needed — the dashboard ships as a Docker container and uv manages Python. Everything runs on your machine; the one cloud dependency is Supabase, used only for sign-in.
+
+## Step 1 · Clone and configure
+
+```sh
+git clone https://github.com/dcsil/Spotter.git && cd Spotter
+cp .env.example .env
+```
+
+**Expected:** `.env` exists next to `.env.example`.
+
+Generate the two shared secrets and put them in `.env`:
+
+```sh
+openssl rand -hex 32   # paste the output as WORKER_API_KEY
+openssl rand -hex 32   # paste the output as DRONE_AGENT_KEY
+```
+
+Leave `DATABASE_URL` and `DIRECT_URL` commented out — the database is the local Postgres container, created in step 3.
+
+## Step 2 · Sign-in (Supabase)
+
+Spotter verifies logins against a Supabase project. You need your own (free tier is fine); this is the only account creation in the whole setup.
+
+1. Go to https://supabase.com, sign up, and click **New project** (any organization, any region). Wait for provisioning to finish.
+2. In **Authentication → Users**, click **Add user** → **Create new user**. Enter the email and password you want to sign into the dashboard with, and enable **Auto Confirm User**.
+   - **Expected:** the user appears in the list with "Confirmed" status.
+   - **If creation fails with "email already exists":** you already made one — use it.
+3. In **Project Settings → API Keys** (or **Settings → API**), copy:
+   - **Project URL** → `SUPABASE_URL` in `.env`
+   - **Publishable key** → `SUPABASE_PUBLISHABLE_KEY` in `.env`
+   - `SUPABASE_JWKS_URL` is `https://<your-project-ref>.supabase.co/auth/v1/.well-known/jwks.json` (same host as the project URL).
+4. Set `SUPERVISOR_EMAIL` in `.env` to the email from step 2. Several operators: comma-separate them.
+5. Save `.env`. Double-check there is exactly one `SUPABASE_URL` line.
+
+**If sign-in later fails with "Supabase authentication is not configured":** `SUPABASE_URL` or the publishable key is missing or malformed — the URL must be `https://....supabase.co` exactly. **If it fails with "Supervisor access required":** the email you typed isn't in `SUPERVISOR_EMAIL`. **"Wrong email or password":** the user doesn't exist or isn't confirmed in Supabase.
+
+## Step 3 · Start the backend stack
+
+```sh
+docker compose up -d
+```
+
+This starts Postgres (the database), SeaweedFS (alert snapshot storage), the Core API, the dashboard, the media gateway (MediaMTX), and a clip replay service.
+
+**Expected:** `docker compose ps` shows all services `running`, and within about a minute:
+
+```sh
+curl localhost:8000/health
+```
+
+prints `{"status":"ok"}`.
+
+**If it fails:**
+- *Port already allocated (8000 or 5432):* another app is using it. Set `BACKEND_PORT` (and `POSTGRES_PORT`) in `.env` to a free port, then re-run `docker compose up -d`. If you move the API off 8000, the dashboard container must be rebuilt with the matching URL — for a first run, prefer freeing port 8000.
+- *`/health` answers nothing for minutes:* `docker compose logs backend` — the first start runs database migrations and seeds the demo event, which takes a moment. If you see a repeated storage connection error, `docker compose up -d` again once `storage` is running; the backend restarts itself on failure.
+- *Dashboard doesn't load at http://localhost:5173:* check `docker compose logs frontend`; the container serves it on port 80 internally, mapped to 5173.
+
+The seed creates the demo event (`evt_demo1`), two drones, the default zones, and the four watch stations — you do not need to create anything by hand.
+
+## Step 4 · Footage
+
+The simulator flies real recorded drone footage: four clips of a retail parking lot, each with a DJI `.SRT` telemetry file that drives the drone's position on the map.
+
+{/* TODO: paste the public footage folder link below once published */}
+
+1. Open the shared footage folder: **public link pending — check back shortly or ask the team**.
+2. Download every `.MP4` and `.SRT` file.
+3. Put them in a folder named exactly `Walmart Drone footage ` at the root of the cloned repo.
+
+**Expected:** `ls "Walmart Drone footage "` lists four `.MP4`/`.SRT` pairs, including `DJI_20261128191852_0008_D.MP4` + `.SRT`. Filenames must not change — `drone-adapter/footage/walmart.json` names them exactly, and the simulator exits with `need <clip> and <srt>` if either half of a pair is missing.
+
+<Aside type="caution">Privacy note: the clips were recorded by the team in a public place where recording and drone flight are permitted; no faces or identifying features are discernible at the recording altitude. Do not re-upload them elsewhere.</Aside>
+
+## Step 5 · Model weights
+
+```sh
+./scripts/fetch_models.sh
+```
+
+**Expected:** `ok: .../data/dronecrowd/topdown-overnight.pt`. The script downloads the DroneCrowd fine-tune from the repo's public `models-v1` release and verifies its sha256 checksum.
+
+<Aside type="caution">This step is not optional: the base YOLO model that ships by default detects **zero** people in straight-down drone footage (measured across a full clip). The fine-tune finds them.</Aside>
+
+Then set in `.env`:
+
+```
+MODEL_PATH=../data/dronecrowd/topdown-overnight.pt
+IMGSZ=1920
+```
+
+**If the checksum mismatches:** delete the file and re-run the script — never run the worker on an unverified file.
+
+## Step 6 · Fly
+
+```sh
+python3 scripts/supervise.py --sim footage/walmart.json --speedup 4
+```
+
+This starts three things and keeps them running: the footage simulator (acts exactly like the real DJI controller + drone), the drone adapter (registers the drone, streams telemetry, flies tasks), and the detection worker (finds people, decides breaches). If any of them crashes, the supervisor restarts it within a few seconds — you never need to babysit the processes.
+
+**Expected:** `[supervise …] watching: sim, adapter, worker`, then per-process logs in `logs/`:
+
+- `logs/sim.log` — lists the four stations and their distance from home
+- `logs/adapter.log` — `telemetry connected to 127.0.0.1:8081`
+- `logs/worker.log` — `opened rtsp://localhost:8554/drone1` and a steady `processed fps` line
+
+**If it fails:**
+- *`ffmpeg isn't on PATH`* — install ffmpeg (prerequisites).
+- *adapter exits immediately with a pydantic `Field required` error* — a key is missing from `.env`; compare against `.env.example`.
+- *worker keeps retrying `cannot open rtsp://localhost:8554/drone1`* — the simulator's video hasn't started yet or MediaMTX isn't running; confirm step 3's containers are up.
+- *worker warns the API is unreachable* — `CORE_API_URL` must be `http://localhost:8000` for local runs (or your `BACKEND_PORT`).
+
+Ctrl-C stops everything cleanly. To run again later, repeat this step — no other state needs resetting.
+
+## Step 7 · Your first alert
+
+1. Open http://localhost:5173 and sign in with the email/password from step 2.
+   - **Expected:** the dashboard: live video, a satellite map, a **Controls** pill on the left and an **Alerts** pill on the right.
+2. **Controls → Zones** tab: draw a restricted zone on the satellite map around part of a station area (the Main entrance works well) and save it.
+3. **Controls → Fleet** tab: pick the drone, choose the matching station, and **Fly there**.
+   - **Expected:** the telemetry shows the drone flying; the video switches to a flight card, then to the station's footage when it arrives (roughly 20–30 seconds at 4× speed).
+4. People in the footage walk through your zone. When someone stays inside it for a moment, the **Alerts** pill pulses red.
+5. Open it: the alert is pinned on the satellite map at the person's position with a snapshot. **Confirm** or **Dismiss** it.
+
+You have now completed the primary workflow end to end.
+
+## FAQ
+
+**Do I need a real drone?** No. The simulator speaks the exact protocol the DJI controller app speaks; the adapter cannot tell the difference. To fly a real Mini 4 Pro instead, see `drone-adapter/README.md` in the repo.
+
+**Do I need to pay for anything?** No. Supabase free tier covers sign-in; everything else is local Docker and public downloads.
+
+**Where is the database?** In Docker, on your machine. `docker compose down -v` deletes it entirely if you want to start over.
+
+**A process crashed — what do I do?** Nothing. The supervisor restarts it within seconds. If you started the components manually instead, use the supervisor (`scripts/supervise.py`) — that is what it is for.
+
+**The video stutters or briefly shows a recorded clip.** The dashboard falls back to a sample clip when the live stream hiccups and returns on its own. Frequent falling back means the machine is overloaded — close heavy apps (check Activity Monitor) and re-run step 6.
+
+**Can I watch without flying anywhere?** Yes — the seeded zones fire on their own once a drone is on station. Drawing your own zone (step 7) is the intended experience, though: zones you draw on the map stay fixed to the ground even while the drone moves.
+
+**How do I reset everything?** Ctrl-C the supervisor, then `docker compose down -v`, then start again from step 3. The seed recreates the demo event.
+
+**What can't it do yet?** See [Limitations](/limitations/).
