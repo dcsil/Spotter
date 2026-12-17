@@ -16,7 +16,7 @@ Spotter is a CSC491 capstone project at the University of Toronto, now in beta. 
 | `contracts/` | OpenAPI spec and the detection-event JSON schema | #8, #10 |
 | `config/` | Demo event, drones and zones loaded by the seed script | #6, #9 |
 | `eval/` | Ground-truth labels and the eval harness | #6, #12 |
-| `site/` | Public beta docs and landing page (Astro Starlight) | #128 |
+| `site/` | Public beta docs (Astro Starlight), hosted at beta.totallynotspying.ca | #128 |
 
 Folder names follow the TSADS technical spec. Components only talk through `contracts/`: the dashboard, worker and drone adapter call the API, and only the API touches the database and storage.
 

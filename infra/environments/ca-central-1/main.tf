@@ -49,6 +49,19 @@ module "ecs" {
   }
 }
 
+# Public beta site (docs) on S3 + CloudFront; the cert lives in us-east-1 as CloudFront requires.
+module "beta_site" {
+  source      = "../../modules/static_site"
+  project     = var.project
+  environment = var.environment
+  domain_name = var.beta_site_domain
+
+  providers = {
+    aws           = aws
+    aws.us_east_1 = aws.us_east_1
+  }
+}
+
 # The dashboard moved off CloudFront and runs on-prem, so the CDN and its wiring are gone.
 # The old frontend bucket is kept (with its files) but serves nothing; nothing reads it.
 moved {
@@ -187,6 +200,12 @@ resource "aws_iam_role_policy" "github_actions_deploy" {
         Effect   = "Allow"
         Action   = ["ec2:*", "elasticloadbalancing:*", "ecs:*", "logs:*", "cloudfront:*", "acm:DescribeCertificate", "acm:ListCertificates", "ecr:GetAuthorizationToken"]
         Resource = "*"
+      },
+      {
+        Sid      = "BetaSiteCertificates"
+        Effect   = "Allow"
+        Action   = "acm:*"
+        Resource = "arn:aws:acm:us-east-1:${local.account_id}:certificate/*"
       },
       {
         Sid      = "SpotterEcr"

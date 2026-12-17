@@ -19,3 +19,5 @@ alb_certificate_arn = "arn:aws:acm:ca-central-1:431636668605:certificate/f0f8dbb
 cors_origins        = ["http://localhost:5173", "http://localhost:4173"]
 
 snapshot_retention_days = 30
+
+beta_site_domain = "beta.totallynotspying.ca"
