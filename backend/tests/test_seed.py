@@ -38,7 +38,7 @@ def test_seed_is_idempotent(session, demo_config):
     seed(session, demo_config)
     stats = seed(session, demo_config)
 
-    assert set(stats) == {"event unchanged", "drone unchanged", "video session unchanged", "zone unchanged"}
+    assert set(stats) == {"event unchanged", "drone unchanged", "video session unchanged", "zone unchanged", "station unchanged"}
     assert len(session.exec(select(EventZone)).all()) == len(demo_config.zones)
     assert all(z.revision == 1 for z in session.exec(select(EventZone)))
 
