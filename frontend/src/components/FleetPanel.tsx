@@ -23,11 +23,6 @@ const TASK_LABELS: Record<string, string> = {
   arrived: "holding at",
 };
 
-/** Select value for flying back to the drone's reported home point and landing there. */
-const HOME_VALUE = "__home__";
-/** Lowest pose altitude the API accepts: touchdown. */
-const LANDING_ALTITUDE_M = 2;
-
 /** Send a drone to a watch station. The adapter picks the task up and flies there. */
 export default function FleetPanel({ token, event, drones, onSwitch, onClose }: Props) {
   const [stations, setStations] = useState<Station[]>([]);
@@ -56,7 +51,6 @@ export default function FleetPanel({ token, event, drones, onSwitch, onClose }: 
   const drone = drones.find((d) => d.id === droneId) ?? null;
   const stationName = (id: string | null) => stations.find((s) => s.id === id)?.name ?? null;
   const taskOpen = drone?.task && drone.task.status !== "done" && drone.task.status !== "cancelled" && drone.task.status !== "failed";
-  const homeKnown = drone?.telemetry?.home_latitude != null && drone?.telemetry?.home_longitude != null;
 
   async function fly() {
     if (!drone || !stationId || busy) return;
@@ -64,22 +58,8 @@ export default function FleetPanel({ token, event, drones, onSwitch, onClose }: 
     setError(null);
     setSent(null);
     try {
-      if (stationId === HOME_VALUE) {
-        const t = drone.telemetry!;
-        await createTask(token, drone.id, {
-          pose: {
-            latitude: t.home_latitude!,
-            longitude: t.home_longitude!,
-            altitude_m: LANDING_ALTITUDE_M,
-            heading_deg: 0,
-            gimbal_pitch_deg: -90,
-          },
-        });
-        setSent(`Sent ${drone.name} home to land.`);
-      } else {
-        await createTask(token, drone.id, { station_id: stationId });
-        setSent(`Sent ${drone.name} to ${stationName(stationId) ?? "the station"} — the drone turns there next telemetry tick.`);
-      }
+      await createTask(token, drone.id, { station_id: stationId });
+      setSent(`Sent ${drone.name} to ${stationName(stationId) ?? "the station"} — the drone turns there next telemetry tick.`);
       setStationId("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Request failed");
@@ -146,9 +126,6 @@ export default function FleetPanel({ token, event, drones, onSwitch, onClose }: 
                   {s.name}
                 </NativeSelectOption>
               ))}
-              <NativeSelectOption value={HOME_VALUE} disabled={!homeKnown}>
-                Land at home
-              </NativeSelectOption>
             </NativeSelect>
             <span />
             <Button type="submit" className="self-start" disabled={busy || !drone || !drone.online || !stationId}>
