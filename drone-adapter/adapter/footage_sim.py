@@ -432,7 +432,9 @@ class Publisher:
     """Encodes raw frames to H.264 and publishes them: over WebRTC (WHIP), as WildBridge does, or over RTSP/TCP
     straight to MediaMTX when UDP loss makes WHIP stutter. Restarts if MediaMTX goes away."""
 
-    def __init__(self, url: str, width: int, height: int, fps: float, encoder: str = "libx264", rtsp: str | None = None):
+    def __init__(
+        self, url: str, width: int, height: int, fps: float, encoder: str = "libx264", rtsp: str | None = None
+    ):
         self.url, self.width, self.height, self.fps, self.encoder = url, width, height, fps, encoder
         self._rtsp = rtsp
         self._relay: WhipRelay | None = None
