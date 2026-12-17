@@ -52,7 +52,7 @@ This starts Postgres, snapshot storage, the API, the dashboard (http://localhost
 
 The clip-replay service is deliberately not started: it publishes the same `drone1` stream the simulator uses in step 6, and the two collide. To replay a clip instead of flying the simulator, start it explicitly with `docker compose --profile clip up -d replay` (and don't run the simulator at the same time).
 
-**4. Footage.** Download the four drone clips and their `.SRT` telemetry files from the shared drive folder — `<DRIVE LINK>` — into a folder named exactly `Walmart Drone footage ` at the repo root. Filenames must stay as they are: `drone-adapter/footage/walmart.json` references them, and each clip needs its `.SRT` beside it. The simulator refuses to start without both.
+**4. Footage.** Download the four drone clips and their `.SRT` telemetry files from the shared drive folder — https://drive.google.com/drive/folders/1Ascl2ifEeg63tz4g1UAWUU2rI1GRSKxG — into a folder named exactly `Walmart Drone footage ` at the repo root. Filenames must stay as they are: `drone-adapter/footage/walmart.json` references them, and each clip needs its `.SRT` beside it. The simulator refuses to start without both.
 
 **5. Model weights.**
 
@@ -60,12 +60,12 @@ The clip-replay service is deliberately not started: it publishes the same `dron
 ./scripts/fetch_models.sh
 ```
 
-This downloads the DroneCrowd fine-tune (needed for straight-down drone footage — the base YOLO model detects nothing from above) and verifies its checksum. `MODEL_PATH` and `IMGSZ` already point at it in a fresh `.env`.
+This downloads `topdown-s.pt` — the yolo11s DroneCrowd fine-tune that scored 78% on held-out scenes (eval/results-demo2.md); the base YOLO model detects nothing in straight-down drone footage — and verifies its sha256. `MODEL_PATH` and `IMGSZ` already point at it in a fresh `.env`.
 
 **6. Fly.** The supervisor keeps the detection worker and drone adapter running, restarting either within seconds if it crashes:
 
 ```sh
-python3 scripts/supervise.py --sim footage/walmart.json --speedup 4
+uv run scripts/supervise.py --sim footage/walmart.json --speedup 4
 ```
 
 Per-process output is in `logs/`; Ctrl-C stops everything.
