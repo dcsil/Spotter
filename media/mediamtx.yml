@@ -3,7 +3,9 @@ rtmp: no
 # http://<host>:8888/<path>/index.m3u8. The dashboard is on another origin, so allow it.
 hls: yes
 hlsAddress: :8888
-hlsAlwaysRemux: no
+# Make the HLS stream as soon as a drone publishes, not when the first viewer asks: otherwise the dashboard's first
+# request can 404 while MediaMTX starts muxing.
+hlsAlwaysRemux: yes
 hlsAllowOrigin: '*'
 srt: no
 # WebRTC is for drones: the drone adapter's WildBridge app publishes to http://<host>:8889/<path>/whip, and the

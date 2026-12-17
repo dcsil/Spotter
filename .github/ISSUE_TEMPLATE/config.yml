@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Known limitations
+    url: https://github.com/dcsil/Spotter/blob/main/LIMITATIONS.md
+    about: Things we already know Spotter can't do yet. Check here before filing.
+  - name: Contributing guide
+    url: https://github.com/dcsil/Spotter/blob/main/CONTRIBUTING.md
+    about: How we triage issues and review pull requests.

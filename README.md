@@ -1,8 +1,8 @@
 # Spotter
 
-Drone surveillance for large outdoor events. Drone footage goes through a person detector, a zone rule flags people entering a restricted area, and a supervisor gets an alert with a snapshot and decides to dispatch or dismiss.
+Crowd safety from the air. A drone streams video to a laptop at the venue, and Spotter detects the people in it. When someone walks into a closed zone, or an area holds more people than its limit, a supervisor gets an alert pinned on a satellite map with a snapshot, and confirms or dismisses it.
 
-This repo is the Demo 1 surface product for CSC491. Docs, diagrams and releases live in [dcsil/Totally-Spies](https://github.com/dcsil/Totally-Spies).
+Spotter is a CSC491 capstone project at the University of Toronto, now in beta. See [LIMITATIONS.md](LIMITATIONS.md) for what it can't do yet.
 
 ## Layout
 
@@ -35,3 +35,7 @@ Each component's README gets its own setup steps as its PR lands.
 - `main` is protected: open a PR, link the issue, get one approval.
 - Never commit `.env`, footage or model weights. `.gitignore` blocks the usual file types.
 - Known limitations go in `LIMITATIONS.md` as we hit them (#15).
+
+## License
+
+Spotter is licensed under the [GNU Affero General Public License v3.0](LICENSE). It builds on Ultralytics YOLO, which uses the same license.

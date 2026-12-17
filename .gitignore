@@ -27,6 +27,7 @@ __pycache__/
 
 # Node
 node_modules/
+.vite/
 dist/
 
 # Eval outputs that are regenerated (results-*.md is committed)
