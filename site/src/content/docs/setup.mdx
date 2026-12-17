@@ -84,9 +84,7 @@ The seed creates the demo event (`evt_demo1`), two drones, the default zones, an
 
 The simulator flies real recorded drone footage: four clips of a retail parking lot, each with a DJI `.SRT` telemetry file that drives the drone's position on the map.
 
-{/* TODO: paste the public footage folder link below once published */}
-
-1. Open the shared footage folder: **public link pending — check back shortly or ask the team**.
+1. Open the shared footage folder: https://drive.google.com/drive/folders/1Ascl2ifEeg63tz4g1UAWUU2rI1GRSKxG
 2. Download every `.MP4` and `.SRT` file.
 3. Put them in a folder named exactly `Walmart Drone footage ` at the root of the cloned repo.
 
@@ -100,18 +98,18 @@ The simulator flies real recorded drone footage: four clips of a retail parking 
 ./scripts/fetch_models.sh
 ```
 
-**Expected:** `ok: .../data/dronecrowd/topdown-overnight.pt`. The script downloads the DroneCrowd fine-tune from the repo's public `models-v1` release and verifies its sha256 checksum.
+**Expected:** `ok: .../data/dronecrowd/topdown-s.pt`. The script downloads `topdown-s.pt` — the yolo11s DroneCrowd fine-tune that scored 78% on held-out scenes ([results](https://github.com/dcsil/Spotter/blob/main/eval/results-demo2.md)) — from the repo's public `models-v1` release and verifies its sha256 checksum.
 
 <Aside type="caution">This step is not optional: the base YOLO model that ships by default detects **zero** people in straight-down drone footage (measured across a full clip). The fine-tune finds them.</Aside>
 
-`MODEL_PATH` and `IMGSZ` already point at these weights in a fresh `.env` — nothing to set.
+`MODEL_PATH` and `IMGSZ` already point at these weights in a fresh `.env` — nothing to set. On Apple Silicon, uncomment `DEVICE=mps` in `.env` — far faster than the cpu default at `IMGSZ=1920` (invalid on Windows/Linux).
 
 **If the checksum mismatches:** delete the file and re-run the script — never run the worker on an unverified file.
 
 ## Step 6 · Fly
 
 ```sh
-python3 scripts/supervise.py --sim footage/walmart.json --speedup 4
+uv run scripts/supervise.py --sim footage/walmart.json --speedup 4
 ```
 
 This starts three things and keeps them running: the footage simulator (acts exactly like the real DJI controller + drone), the drone adapter (registers the drone, streams telemetry, flies tasks), and the detection worker (finds people, decides breaches). If any of them crashes, the supervisor restarts it within a few seconds — you never need to babysit the processes.
@@ -154,7 +152,7 @@ You have now completed the primary workflow end to end.
 
 **A process crashed — what do I do?** Nothing. The supervisor restarts it within seconds. If you started the components manually instead, use the supervisor (`scripts/supervise.py`) — that is what it is for.
 
-**The video stutters or briefly shows a recorded clip.** The dashboard falls back to a sample clip when the live stream hiccups and returns on its own. Frequent falling back means the machine is overloaded — close heavy apps (check Activity Monitor) and re-run step 6.
+**The video says "Stalled" or "Reconnecting".** The dashboard plays live video only — there is no clip fallback. **Stalled** means the player is buffering, not that anything crashed; **Reconnecting** means the stream dropped and the player is retrying on its own. If it stays stalled, the machine is overloaded or the simulator's publisher died — close heavy apps and re-run step 6.
 
 **Can I watch without flying anywhere?** Yes — the seeded zones fire on their own once a drone is on station. Drawing your own zone (step 7) is the intended experience, though: zones you draw on the map stay fixed to the ground even while the drone moves.
 
