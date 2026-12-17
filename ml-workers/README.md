@@ -54,6 +54,7 @@ The full eval (every labelled clip, scoring, results file) is one command from t
 - **API slow or down:** detections are sent in the background and retried for about a minute with the same `detection_id` (the API drops duplicates), so watching never pauses. Rejections (4xx) aren't retried.
 - **Wrong key or session id:** the worker stops with a message instead of retrying.
 - **Restart:** track IDs get a random per-run offset, so a new run's track 7 isn't folded into the last run's track 7.
+- **Crash:** Docker cannot reach the Mac GPU, so the worker is not containerised. `scripts/supervise.py` (run from the repo root) keeps it and the drone adapter running instead: it restarts either process about 3 s after it exits (never more than 10 s, even if it keeps crashing), and Ctrl-C or SIGTERM stops everything together. Per-process output lands in `logs/<component>.log`. To include the footage simulator: `uv run scripts/supervise.py --sim footage/walmart.json`.
 
 Measure latency with the worker's own timestamps (`captured_at` to `inferred_at`, then the API's `created_at` on the same machine). Docker on a Mac can run a few seconds off the host clock.
 

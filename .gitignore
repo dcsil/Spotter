@@ -25,6 +25,9 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 
+# Supervisor runtime output (scripts/supervise.py)
+logs/
+
 # Node
 node_modules/
 .vite/
