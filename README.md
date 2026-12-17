@@ -2,7 +2,7 @@
 
 Crowd safety from the air. A drone streams video to a laptop at the venue, and Spotter detects the people in it. When someone walks into a closed zone, or an area holds more people than its limit, a supervisor gets an alert pinned on a satellite map with a snapshot, and confirms or dismisses it.
 
-Spotter is a CSC491 capstone project at the University of Toronto, now in beta. See [LIMITATIONS.md](LIMITATIONS.md) for what it can't do yet.
+Spotter is a CSC491 capstone project at the University of Toronto, now in beta. The public beta site is [beta.totallynotspying.ca](https://beta.totallynotspying.ca). See [LIMITATIONS.md](LIMITATIONS.md) for what it can't do yet.
 
 ## Layout
 
