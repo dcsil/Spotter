@@ -60,8 +60,10 @@ services:
     # RTSP for workers; HLS for the dashboard; WHIP (HTTP) and WebRTC media (UDP) for drones.
     ports: ["8554:8554", "8889:8889", "8888:8888", "8189:8189/udp"]
 
-  # Plays a drone clip once as a live stream. A real drone replaces this service.
+  # Plays a drone clip once as a live stream. Opt-in: it publishes drone1, which collides
+  # with the footage simulator and real drones. Start it explicitly with --profile clip.
   replay:
+    profiles: ["clip"]
     image: linuxserver/ffmpeg:7.1.1
     depends_on: [mediamtx]
     restart: "no"
