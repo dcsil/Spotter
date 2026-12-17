@@ -30,13 +30,13 @@ git clone https://github.com/dcsil/Spotter.git && cd Spotter
 cp .env.example .env
 ```
 
-In `.env`: set `WORKER_API_KEY` and `DRONE_AGENT_KEY` to random secrets (`openssl rand -hex 32` each), and leave `DATABASE_URL`/`DIRECT_URL` commented out so the backend uses the local Postgres container.
+In `.env`: set `WORKER_API_KEY` and `DRONE_AGENT_KEY` to random secrets (`openssl rand -hex 32` each). Everything else the worker and adapter need (`CORE_API_URL`, `VIDEO_SOURCE_URL`, `DRONE_ID`, `WILDBRIDGE_HOST`, `MODEL_PATH`, …) already carries the right value for the local simulator in `.env.example`. `DATABASE_URL`/`DIRECT_URL` ship commented out, so the backend uses the local Postgres container; set them only for a deployed database.
 
 **2. Sign-in (Supabase).** Spotter verifies logins against a Supabase project; a free one takes a few minutes:
 
 1. At [supabase.com](https://supabase.com), create an account and a new project (any region; remember the database password, though you won't need it).
 2. In **Authentication → Users**, click **Add user**, enter the email and password you want to sign in with, and enable **Auto Confirm User**.
-3. In **Project Settings → API**, copy the **Project URL** into `SUPABASE_URL` and the **publishable key** into `SUPABASE_PUBLISHABLE_KEY` in `.env`.
+3. In **Project Settings → API**, copy the **Project URL** into `SUPABASE_URL` and the **publishable key** into `SUPABASE_PUBLISHABLE_KEY` in `.env`. Update `SUPABASE_JWKS_URL` so its host matches the project URL.
 4. Set `SUPERVISOR_EMAIL` in `.env` to the email you added (comma-separate several if a team signs in).
 
 If login later answers "Supabase authentication is not configured", the URL or publishable key is missing or wrong.
@@ -50,6 +50,8 @@ curl localhost:8000/health     # expect {"status":"ok"} once the backend has mig
 
 This starts Postgres, snapshot storage, the API, the dashboard (http://localhost:5173) and the media gateway. If port 8000 or 5432 is already taken, set `BACKEND_PORT`/`POSTGRES_PORT` in `.env` (match `VITE_API_URL` if you move the API).
 
+The clip-replay service is deliberately not started: it publishes the same `drone1` stream the simulator uses in step 6, and the two collide. To replay a clip instead of flying the simulator, start it explicitly with `docker compose --profile clip up -d replay` (and don't run the simulator at the same time).
+
 **4. Footage.** Download the four drone clips and their `.SRT` telemetry files from the shared drive folder — `<DRIVE LINK>` — into a folder named exactly `Walmart Drone footage ` at the repo root. Filenames must stay as they are: `drone-adapter/footage/walmart.json` references them, and each clip needs its `.SRT` beside it. The simulator refuses to start without both.
 
 **5. Model weights.**
@@ -58,7 +60,7 @@ This starts Postgres, snapshot storage, the API, the dashboard (http://localhost
 ./scripts/fetch_models.sh
 ```
 
-This downloads the DroneCrowd fine-tune (needed for straight-down drone footage — the base YOLO model detects nothing from above) and verifies its checksum. Then in `.env`: `MODEL_PATH=../data/dronecrowd/topdown-overnight.pt` and `IMGSZ=1920`.
+This downloads the DroneCrowd fine-tune (needed for straight-down drone footage — the base YOLO model detects nothing from above) and verifies its checksum. `MODEL_PATH` and `IMGSZ` already point at it in a fresh `.env`.
 
 **6. Fly.** The supervisor keeps the detection worker and drone adapter running, restarting either within seconds if it crashes:
 
@@ -69,6 +71,8 @@ python3 scripts/supervise.py --sim footage/walmart.json --speedup 4
 Per-process output is in `logs/`; Ctrl-C stops everything.
 
 **7. Your first alert.** Open http://localhost:5173 and sign in with the user from step 2. Then: **Controls → Zones** and draw a restricted zone on the map near a station; **Controls → Fleet**, pick the drone and fly it to that station (the feed follows it); when a person stands inside your zone for a moment, the Alerts pill pulses red — open it, see the breach pinned on the map with a snapshot, and confirm or dismiss it.
+
+Note: the Zones/Fleet controls ship with the dashboard fleet-controls PR — until it merges, sending the drone to a station is an API call (`POST /v1/drones/drn_01/tasks` with the station as the target, see `drone-adapter/README.md`).
 
 ## Contributing
 
