@@ -5,6 +5,49 @@ description: A supervisor's shift, from sign-in to a decision.
 
 import { Aside } from '@astrojs/starlight/components';
 
-<Aside type="note">Coming soon. This page will be a full walkthrough with screenshots.</Aside>
+<Aside type="note">The tutorial video will be embedded here once it is recorded. Until then, this page is the same walkthrough in writing — every step matches the video scene for scene.</Aside>
 
-Until that guide is ready, the short version is on [Getting started](/docs/getting-started/): sign in, open a new alert, read the zone and the snapshot, then dispatch or dismiss.
+This walkthrough assumes you have finished [Setup](/setup/): the stack is up, the simulator is flying footage, and you have a supervisor login. It covers one full shift on the dashboard — sign in, draw a zone, send the drone, and decide an alert. Target time: about five minutes once everything is running.
+
+## 1 · Sign in
+
+Open the dashboard (http://localhost:5173 for a local install) and sign in with the email and password created during setup.
+
+**You should see:** live video on the left, the satellite map on the right, a **Controls** pill on the left edge and an **Alerts** pill on the right. The dashboard serves one event; there is no menu of past events.
+
+**If sign-in fails:** "Supervisor access required" means your email is not in the deployment's `SUPERVISOR_EMAIL` list; "wrong email or password" means the user is missing or unconfirmed in Supabase. The full failure table is in [Setup, step 2](/setup/#step-2--sign-in-supabase).
+
+## 2 · Draw a zone
+
+Open **Controls → Zones** and draw a restricted zone on the satellite map around part of a station area — the Main entrance works well. Save it.
+
+Zones drawn on the map are outlines on the **ground**: they stay put when the drone moves. (Zones seeded for the demo are fractions of the video frame instead, and drift with the camera.)
+
+## 3 · Send the drone
+
+Open **Controls → Fleet**, pick the drone, choose the station matching your zone, and press **Fly there**.
+
+**You should see:** the drone's telemetry moving across the map; the live video switching to a flight card during transit, then fading into the station's footage on arrival — roughly 20–30 seconds at 4× simulation speed. To end the task, **land at home** returns the drone to its takeoff point at minimum altitude.
+
+## 4 · The breach
+
+People in the footage wander through the scene. When someone enters your zone and **stays** inside it — a foot clipping the edge is not enough — the **Alerts** pill pulses red. The pulse does not auto-open anything; it waits for you.
+
+## 5 · Review and decide
+
+Open the pulsing Alerts pill. The alert is pinned on the satellite map at the person's position, alongside the snapshot of the moment.
+
+Read the zone name, the confidence, and the time; check the pin and the snapshot. Then make the decision every alert exists for:
+
+- **Confirm** — the breach is real; dispatch someone.
+- **Dismiss** — not a breach; you can attach a short reason.
+
+Once decided, the alert leaves the new list. The decision is saved.
+
+<Aside type="tip">Every alert is a decision, not just a notification. If the decision dialog says someone else already handled an alert, move to the next one.</Aside>
+
+## What next
+
+- Draw more zones, including ones with people limits — a zone over its capacity raises an alert the same way a closed zone does.
+- [Workflow](/how-it-works/workflow/) explains how a video frame becomes an alert; [Troubleshooting](/troubleshooting/) covers what to check when something looks wrong.
+- To run the whole flow again from scratch, Ctrl-C the supervisor and repeat step 6 of [Setup](/setup/) — no other state needs resetting.
