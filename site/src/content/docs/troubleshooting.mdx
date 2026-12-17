@@ -1,0 +1,28 @@
+---
+title: Troubleshooting
+description: What to check when the dashboard, the video, or the alerts look wrong.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="note">Coming soon. This page will grow as testers report what they hit.</Aside>
+
+## Nothing new in the alert list
+
+The dashboard only shows the one event it was built for, and it only lists alerts that are still undecided. The list polls about every 1.5 seconds. If the API is down for more than about a minute, detections from that gap are not delivered.
+
+A straight-down view often finds no people with the default model. Crowds filmed from above need the fine-tuned weights, which are not published with the beta. Footage at an angle is what the default model was tried on.
+
+## The map dot is in the wrong place
+
+The ground is assumed flat, at the height of the takeoff point. Take off from the field you are watching. Telemetry arrives about once a second and is not matched frame by frame, so the dot is steady in a hover and loose while the drone flies. A pose older than about 3 seconds is dropped, and that alert has no ground position.
+
+An uploaded site photo with no alignment shows the photo and the border, but no alert dots, until an alignment is added.
+
+## The video says Stalled, or the picture is late
+
+The live player lags the real scene. That is expected with HLS. **Stalled** means the player is buffering, not that the event is over. With no stream at all, the dashboard shows a status message rather than a clip. After the stream comes back, give it a few seconds.
+
+## Sign-in failed or the session died
+
+Only the supervisor emails configured for the venue can use the supervisor actions. The login does not refresh itself. Sign in again when it expires.

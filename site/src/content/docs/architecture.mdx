@@ -1,0 +1,28 @@
+---
+title: Architecture
+description: The pieces of the Spotter beta and how they talk to each other.
+---
+
+The beta is a few programs that only meet through the Core API. The dashboard, the detection worker, and the drone adapter call that API. Only the API talks to the database and to snapshot storage.
+
+![Deployment diagram from the beta architecture review. The labels mark breach-alert quality, the eval harness, the rebuilt cloud deployment, and the dashboard moving on site.](../../assets/topology.jpg)
+
+The diagram is from the architecture review. The letters on it are:
+
+- **A.** Breach alerts require a person to stay in the zone briefly, so a foot that only clips the edge does not raise an alert.
+- **B.** The same clips and the same zone rule are used when Spotter is compared with other detectors.
+- **C.** The paid cloud pieces are created with Terraform and can be torn down between demos. The database stays.
+- **D.** The supervisor's dashboard runs on a machine at the venue, so it can take live video from the laptop on the local network. It is not served from the public site.
+
+## What each part does
+
+| Part | Role |
+| --- | --- |
+| Drone adapter | Registers a DJI drone, routes its video, and flies the tasks it is sent. In the beta this has only been run against a simulator. |
+| Media gateway | Receives the stream and can replay a clip. |
+| Detection worker | Reads the stream, finds people, and applies the zone rules. |
+| Core API | Auth, events, zones, incidents, and supervisor decisions. |
+| Dashboard | The supervisor's screen: the alert list, the snapshot, the map, and dispatch or dismiss. |
+| This site | The public docs, separate from the dashboard. |
+
+Zones a supervisor draws on the satellite map are outlines on the ground. Seeded demo zones are drawn as fractions of the video frame. Ground outlines stay put when the drone moves; frame outlines drift with the camera.
