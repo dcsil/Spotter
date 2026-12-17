@@ -2,7 +2,8 @@
 """Keep the demo stack running: restart the worker and adapter seconds after a crash.
 
 Runs each component as a child process, watches them, and restarts any that exits
-unexpectedly. Ctrl-C stops everything together. Docker cannot reach the Mac GPU,
+unexpectedly — within 3 s, never more than 10 s even in a crash loop. Ctrl-C, SIGTERM
+or SIGHUP stops everything together. Docker cannot reach the Mac GPU,
 so the worker runs on the host and this script — not Docker — keeps it alive.
 
     uv run scripts/supervise.py                                  # worker + adapter
@@ -26,9 +27,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 LOGS = ROOT / "logs"
 
-RESTART_DELAY_S = 3.0  # well under the 10 s requirement
-MAX_DELAY_S = 30.0  # cap for a process that keeps crashing instantly
-BACKOFF_RESET_S = 300.0  # uptime after which a crash counts as fresh
+RESTART_DELAY_S = 3.0  # first restart, well under the 10 s requirement
+MAX_DELAY_S = 10.0  # cap for a process that keeps crashing instantly; never past the 10 s requirement
+BACKOFF_RESET_S = 60.0  # a crash after this much uptime counts as fresh
 STOP_TIMEOUT_S = 5.0
 
 
@@ -97,13 +98,20 @@ def supervise(components: list[Component]) -> None:
         for c in components:
             if c.process is not None and c.process.poll() is not None:
                 uptime = time.monotonic() - c.started_at
+                # Decide this crash's wait from this run's uptime, before waiting: a process that ran
+                # stably comes back in RESTART_DELAY_S; only a crash loop backs off, up to MAX_DELAY_S.
+                c.delay = RESTART_DELAY_S if uptime > BACKOFF_RESET_S else c.delay
                 log(f"{c.name} exited after {uptime:.0f}s (code {c.process.returncode}); restarting in {c.delay:.0f}s")
                 c.process = None
                 c.restart_at = time.monotonic() + c.delay
-                c.delay = RESTART_DELAY_S if uptime > BACKOFF_RESET_S else min(c.delay * 2, MAX_DELAY_S)
+                c.delay = min(c.delay * 2, MAX_DELAY_S)
             if c.process is None and time.monotonic() >= c.restart_at:
                 start(c)
         time.sleep(0.5)
+
+
+def _terminate(signum: int, _frame: object) -> None:
+    raise KeyboardInterrupt  # SIGINT/SIGTERM/SIGHUP all take the same teardown path
 
 
 def main() -> None:
@@ -115,9 +123,15 @@ def main() -> None:
     LOGS.mkdir(exist_ok=True)
     components = build_components(args, sim_extra)
     log(f"watching: {', '.join(c.name for c in components)}")
+    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, _terminate)  # SIGINT too: a parent may have left it ignored
     try:
         supervise(components)
     except KeyboardInterrupt:
+        pass
+    finally:
+        for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            signal.signal(sig, signal.SIG_IGN)  # don't interrupt the teardown itself
         log("stopping everything")
         for c in components:
             stop(c)

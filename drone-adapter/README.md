@@ -48,10 +48,10 @@ curl -X POST localhost:8080/sim/manualOverride      # simulate the pilot taking 
 For a demo or a hub machine, `scripts/supervise.py` (from the repo root) runs the adapter and worker — and optionally the simulator — and restarts each within a few seconds if it crashes:
 
 ```sh
-python3 scripts/supervise.py --sim footage/walmart.json --speedup 4
+uv run scripts/supervise.py --sim footage/walmart.json --speedup 4
 ```
 
-Ctrl-C stops the whole stack. Output per process is in `logs/`. If a crashed component left an orphaned child behind (e.g. the `uv` launcher was killed rather than the process itself), clean up with `pkill -f adapter.main` / `pkill -f worker.main` before relying on the supervisor.
+Ctrl-C (or SIGTERM) stops the whole stack. Output per process is in `logs/`. If a crashed component left an orphaned child behind (e.g. the `uv` launcher was killed rather than the process itself), clean up with `pkill -f adapter.main` / `pkill -f worker.main` before relying on the supervisor.
 
 ## Run it with the Mini 4 Pro and RC-N2
 
