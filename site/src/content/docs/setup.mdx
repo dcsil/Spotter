@@ -38,7 +38,7 @@ openssl rand -hex 32   # paste the output as WORKER_API_KEY
 openssl rand -hex 32   # paste the output as DRONE_AGENT_KEY
 ```
 
-Leave `DATABASE_URL` and `DIRECT_URL` commented out — the database is the local Postgres container, created in step 3.
+That is the whole configuration job: everything else the worker and adapter need (`CORE_API_URL`, `VIDEO_SOURCE_URL`, `DRONE_ID`, `WILDBRIDGE_HOST`, `MODEL_PATH`, …) already carries the right value for the local simulator in `.env.example`, and `DATABASE_URL`/`DIRECT_URL` ship commented out so the database is the local Postgres container created in step 3. Set them only for a deployed database.
 
 ## Step 2 · Sign-in (Supabase)
 
@@ -63,7 +63,7 @@ Spotter verifies logins against a Supabase project. You need your own (free tier
 docker compose up -d
 ```
 
-This starts Postgres (the database), SeaweedFS (alert snapshot storage), the Core API, the dashboard, the media gateway (MediaMTX), and a clip replay service.
+This starts Postgres (the database), SeaweedFS (alert snapshot storage), the Core API, the dashboard, and the media gateway (MediaMTX). The clip-replay service is deliberately excluded: it publishes the same `drone1` stream the simulator uses in step 6, and the two collide. To replay a clip instead of flying the simulator, start it explicitly with `docker compose --profile clip up -d replay` (and don't run the simulator at the same time).
 
 **Expected:** `docker compose ps` shows all services `running`, and within about a minute:
 
@@ -104,12 +104,7 @@ The simulator flies real recorded drone footage: four clips of a retail parking 
 
 <Aside type="caution">This step is not optional: the base YOLO model that ships by default detects **zero** people in straight-down drone footage (measured across a full clip). The fine-tune finds them.</Aside>
 
-Then set in `.env`:
-
-```
-MODEL_PATH=../data/dronecrowd/topdown-overnight.pt
-IMGSZ=1920
-```
+`MODEL_PATH` and `IMGSZ` already point at these weights in a fresh `.env` — nothing to set.
 
 **If the checksum mismatches:** delete the file and re-run the script — never run the worker on an unverified file.
 
@@ -146,6 +141,8 @@ Ctrl-C stops everything cleanly. To run again later, repeat this step — no oth
 5. Open it: the alert is pinned on the satellite map at the person's position with a snapshot. **Confirm** or **Dismiss** it.
 
 You have now completed the primary workflow end to end.
+
+<Aside type="note">The Zones/Fleet controls ship with the dashboard fleet-controls PR — until it merges, sending the drone to a station is an API call (`POST /v1/drones/drn_01/tasks` with the station as the target, see `drone-adapter/README.md` in the repo). Everything else in this guide works today.</Aside>
 
 ## FAQ
 
