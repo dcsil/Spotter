@@ -10,7 +10,7 @@ from worker.config import Settings
 from worker.crowd import CrowdRule
 from worker.detector import PersonTracker, model_version
 from worker.pose import PoseFeed
-from worker.publisher import Sender, build_crowding_event, build_event, encode_snapshot
+from worker.publisher import Sender, build_crowding_event, build_event, encode_crop, encode_snapshot
 from worker.sitemap import MapAlignment
 from worker.source import frames
 from worker.zone_feed import ZoneFeed, ZoneSet, apply_zones
@@ -104,13 +104,13 @@ def run(settings: Settings) -> None:
                 event = build_event(
                     breach=breach, track_id=track_base + breach.track.id, map_point=where, geo_point=ground, **common
                 )
-                sender.submit(event, encode_snapshot(frame.image, breach, seen))
+                sender.submit(event, encode_snapshot(frame.image, breach, seen), encode_crop(frame.image, breach))
             for crowding in crowd_rule.update(all_zones, tracks, w, h, now, seen):
                 centre = crowding.centre(w, h)
                 where = site_map.project(centre) if site_map else None
                 ground = seen.geo_point(centre, w, h) if seen else None
                 event = build_crowding_event(crowding=crowding, map_point=where, geo_point=ground, **common)
-                sender.submit(event, encode_snapshot(frame.image, crowding, seen))
+                sender.submit(event, encode_snapshot(frame.image, crowding, seen), encode_crop(frame.image, crowding))
             if processed % 100 == 0:
                 log.info("%.1f processed fps", processed / (time.monotonic() - started))
         finished = True

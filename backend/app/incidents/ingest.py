@@ -17,6 +17,25 @@ from app.storage import SnapshotStore, snapshot_key
 
 router = APIRouter(prefix="/v1/detections", tags=["worker"], dependencies=[Depends(require_worker)])
 MAX_SNAPSHOT_BYTES = 5_000_000
+
+
+def _read_jpeg(upload: UploadFile | None, label: str) -> bytes | None:
+    if upload is None:
+        return None
+    data = upload.file.read(MAX_SNAPSHOT_BYTES + 1)
+    if len(data) > MAX_SNAPSHOT_BYTES:
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, f"{label} over 5 MB")
+    if not data.startswith(b"\xff\xd8"):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{label} must be a JPEG")
+    return data
+
+
+def _store_frame(incident: Incident, evidence_ref: str | None, crop_ref: str | None) -> None:
+    """Replace the shown frame and its close-up together. A new frame with no crop clears the old one."""
+    if evidence_ref is None:
+        return
+    incident.evidence_ref = evidence_ref
+    incident.crop_ref = crop_ref
 # Detections this close together are one incident: same track and zone for breaches, same zone for crowding.
 FOLD_WINDOW = timedelta(seconds=60)
 Id = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")]
@@ -115,6 +134,7 @@ def report_detection(
     store: Annotated[SnapshotStore, Depends(snapshot_store)],
     detection: Annotated[str, Form(description="DetectionEvent JSON, schema_version 1.0, 1.1 or 1.2")],
     snapshot: Annotated[UploadFile | None, File(description="JPEG of the frame")] = None,
+    crop: Annotated[UploadFile | None, File(description="JPEG close-up of the person, from the same frame")] = None,
 ) -> DetectionAccepted:
     try:
         det = AnyDetectionEvent.validate_json(detection)
@@ -138,16 +158,17 @@ def report_detection(
     ):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Unknown event, drone, video session or zone")
 
+    frame = _read_jpeg(snapshot, "Snapshot")
+    close_up = _read_jpeg(crop, "Crop")
+    # One token for both objects, so a losing concurrent retry can't overwrite the winner.
+    token = uuid.uuid4().hex
     evidence_ref = None
-    if snapshot is not None:
-        data = snapshot.file.read(MAX_SNAPSHOT_BYTES + 1)
-        if len(data) > MAX_SNAPSHOT_BYTES:
-            raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Snapshot over 5 MB")
-        if not data.startswith(b"\xff\xd8"):
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Snapshot must be a JPEG")
-        # Unique per upload, so a losing concurrent retry can't overwrite the winner's evidence.
-        key = snapshot_key(det.event_id, det.video_session_id, uuid.uuid4().hex)
-        evidence_ref = store.put_snapshot(key, data)
+    if frame is not None:
+        evidence_ref = store.put_snapshot(snapshot_key(det.event_id, det.video_session_id, token), frame)
+    crop_ref = None
+    if close_up is not None:
+        crop_key = snapshot_key(det.event_id, det.video_session_id, f"{token}-crop")
+        crop_ref = store.put_snapshot(crop_key, close_up)
 
     people_count = getattr(det, "people_count", None)
     map_x, map_y = getattr(det, "map_point", None) or (None, None)
@@ -183,6 +204,7 @@ def report_detection(
             first_captured_at=det.captured_at,
             last_captured_at=det.captured_at,
             evidence_ref=evidence_ref,
+            crop_ref=crop_ref,
         )
     else:
         # Count and position show the most recently captured detection, not the last one to arrive.
@@ -193,7 +215,7 @@ def report_detection(
         if det.confidence > incident.confidence:
             incident.confidence = det.confidence
             if not crowding:
-                incident.evidence_ref = evidence_ref or incident.evidence_ref
+                _store_frame(incident, evidence_ref, crop_ref)
         if latest:
             if people_count is not None:
                 incident.people_count = people_count
@@ -203,7 +225,7 @@ def report_detection(
                 incident.latitude, incident.longitude = latitude, longitude
             # A crowd snapshot should match the count shown next to it.
             if crowding:
-                incident.evidence_ref = evidence_ref or incident.evidence_ref
+                _store_frame(incident, evidence_ref, crop_ref)
     session.add(incident)
     session.flush()
     session.add(
@@ -215,6 +237,7 @@ def report_detection(
             longitude=longitude,
             incident_id=incident.id,
             evidence_ref=evidence_ref,
+            crop_ref=crop_ref,
             payload=det.model_dump(mode="json"),
         )
     )

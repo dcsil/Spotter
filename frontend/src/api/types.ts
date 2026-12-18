@@ -17,6 +17,8 @@ export interface Incident {
   geo_point?: GeoPoint | null;
   status: IncidentStatus;
   has_snapshot: boolean;
+  /** Close-up of the person from the same frame. False on alerts saved before crops existed. */
+  has_crop: boolean;
   detection_count: number;
   first_captured_at: string;
   last_captured_at: string;

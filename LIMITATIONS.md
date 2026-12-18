@@ -41,6 +41,7 @@ This file tracks deliberate simplifications and open gaps in the beta. See #15.
 - Real alerts need a worker-sent `map_point` (and session alignment) for map dots; without it the dashboard falls back to the zone pin.
 - The dashboard signs in via `POST /v1/auth/login` (Supabase-backed proxy); the UI stores the token in session storage and does not refresh it automatically.
 - The alert feed polls every 1.5 s instead of pushing updates.
+- The close-up is cut from the frame the worker decoded, then scaled so its shorter side is at least 200 px. On the 1080p live path a person at 77 m is only a few pixels across, so the enlargement stays soft. A crowd shows the highest-confidence person. Alerts saved before this have no close-up.
 
 ## Detection worker (#8)
 

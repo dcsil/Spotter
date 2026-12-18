@@ -723,6 +723,50 @@
         }
       }
     },
+    "/v1/incidents/{incident_id}/crop": {
+      "get": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Get Crop",
+        "operationId": "get_crop_v1_incidents__incident_id__crop_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/jpeg": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/incidents/{incident_id}/seen": {
       "post": {
         "tags": [
@@ -1606,6 +1650,19 @@
             ],
             "title": "Snapshot",
             "description": "JPEG of the frame"
+          },
+          "crop": {
+            "anyOf": [
+              {
+                "type": "string",
+                "contentMediaType": "application/octet-stream"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crop",
+            "description": "JPEG close-up of the person, from the same frame"
           }
         },
         "type": "object",
@@ -1965,6 +2022,10 @@
             "type": "boolean",
             "title": "Has Snapshot"
           },
+          "has_crop": {
+            "type": "boolean",
+            "title": "Has Crop"
+          },
           "detection_count": {
             "type": "integer",
             "title": "Detection Count"
@@ -2045,6 +2106,7 @@
           "geo_point",
           "status",
           "has_snapshot",
+          "has_crop",
           "detection_count",
           "first_captured_at",
           "last_captured_at",

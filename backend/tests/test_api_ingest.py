@@ -28,10 +28,17 @@ def detection(**overrides):
     } | overrides
 
 
-def report(api, snapshot=JPEG, headers=WORKER, **overrides):
-    files = {"snapshot": ("frame.jpg", snapshot, "image/jpeg")} if snapshot is not None else None
+def report(api, snapshot=JPEG, headers=WORKER, crop=None, **overrides):
+    files = {}
+    if snapshot is not None:
+        files["snapshot"] = ("frame.jpg", snapshot, "image/jpeg")
+    if crop is not None:
+        files["crop"] = ("crop.jpg", crop, "image/jpeg")
     return api.post(
-        "/v1/detections", data={"detection": json.dumps(detection(**overrides))}, files=files, headers=headers
+        "/v1/detections",
+        data={"detection": json.dumps(detection(**overrides))},
+        files=files or None,
+        headers=headers,
     )
 
 
@@ -47,6 +54,7 @@ def test_creates_incident_detection_and_snapshot(api, session):
     assert incident.zone_revision == 1
     assert incident.first_captured_at == incident.last_captured_at
     assert api.store.get_snapshot(incident.evidence_ref)[0] == JPEG
+    assert incident.crop_ref is None
     assert incident.detection_count == 1
 
     det = session.exec(select(Detection)).one()
@@ -157,6 +165,43 @@ def test_not_json(api):
 
 def test_snapshot_must_be_jpeg(api):
     assert report(api, snapshot=b"<svg/>").status_code == 422
+
+
+def test_stores_crop_beside_the_snapshot(api, session):
+    assert report(api, crop=JPEG + b"crop").status_code == 201
+    incident = session.exec(select(Incident)).one()
+    assert incident.crop_ref.endswith("-crop.jpg")
+    assert api.store.get_snapshot(incident.crop_ref)[0] == JPEG + b"crop"
+    assert session.exec(select(Detection)).one().crop_ref == incident.crop_ref
+
+
+def test_higher_confidence_fold_replaces_snapshot_and_crop(api, session):
+    report(api, confidence=0.5, crop=JPEG + b"old")
+    report(
+        api,
+        detection_id="det_2",
+        confidence=0.9,
+        captured_at="2026-10-20T12:00:40Z",
+        snapshot=JPEG + b"2",
+        crop=JPEG + b"new",
+    )
+    incident = session.exec(select(Incident)).one()
+    session.refresh(incident)
+    assert api.store.get_snapshot(incident.evidence_ref)[0] == JPEG + b"2"
+    assert api.store.get_snapshot(incident.crop_ref)[0] == JPEG + b"new"
+
+
+def test_fold_without_a_crop_clears_the_old_one(api, session):
+    report(api, confidence=0.5, crop=JPEG + b"old")
+    report(api, detection_id="det_2", confidence=0.9, captured_at="2026-10-20T12:00:40Z", snapshot=JPEG + b"2")
+    incident = session.exec(select(Incident)).one()
+    session.refresh(incident)
+    assert api.store.get_snapshot(incident.evidence_ref)[0] == JPEG + b"2"
+    assert incident.crop_ref is None
+
+
+def test_crop_must_be_jpeg(api):
+    assert report(api, crop=b"<svg/>").status_code == 422
 
 
 def test_snapshot_size_limit(api, monkeypatch):

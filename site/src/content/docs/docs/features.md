@@ -33,7 +33,7 @@ Spotter replaces watching a drone feed on one screen and keeping incident notes 
 
 ## Breach and crowding alerts
 
-**What it does.** A breach alert fires when a person stays inside a closed zone. A crowding alert fires when a zone holds more people than its limit. Each alert shows the zone name, a confidence, a time and a snapshot, with a pin on the map.
+**What it does.** A breach alert fires when a person stays inside a closed zone. A crowding alert fires when a zone holds more people than its limit. Each alert shows the zone name, a confidence, a time and a snapshot, with a pin on the map. When the worker sent a close-up, See closeup under the snapshot opens it.
 
 **Limits.**
 - A person has to stay in the zone. A brief clip of the edge does not count.
