@@ -59,7 +59,7 @@ export default function FleetPanel({ token, event, drones, onSwitch, onClose }: 
     setSent(null);
     try {
       await createTask(token, drone.id, { station_id: stationId });
-      setSent(`Sent ${drone.name} to ${stationName(stationId) ?? "the station"} — the drone turns there next telemetry tick.`);
+      setSent(`Queued ${drone.name} for ${stationName(stationId) ?? "the station"} — the drone picks it up on its next telemetry tick.`);
       setStationId("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Request failed");
@@ -127,9 +127,16 @@ export default function FleetPanel({ token, event, drones, onSwitch, onClose }: 
                 </NativeSelectOption>
               ))}
             </NativeSelect>
+            {taskOpen && (
+              <p className="col-span-2 m-0 text-sm text-amber-500">
+                {drone!.name} already has an open task
+                {stationName(drone!.task!.station_id) ? ` to ${stationName(drone!.task!.station_id)}` : ""} — sending
+                replaces it.
+              </p>
+            )}
             <span />
             <Button type="submit" className="self-start" disabled={busy || !drone || !drone.online || !stationId}>
-              Fly there
+              {taskOpen ? "Replace task" : "Fly there"}
             </Button>
           </form>
           {drone && (

@@ -87,8 +87,10 @@ export default function Dashboard({ token }: { token: string }) {
   }, [incidents]);
 
   useEffect(() => {
-    if (alertsOpen) setHasNewAlert(false);
-  }, [alertsOpen, incidents]);
+    // Clear once the newest alert is actually visible: rail open on the list,
+    // not while the supervisor is inside a decision on another alert.
+    if (alertsOpen && !selected) setHasNewAlert(false);
+  }, [alertsOpen, selected, incidents]);
 
   return (
     <main className="dash">
@@ -165,7 +167,11 @@ export default function Dashboard({ token }: { token: string }) {
                   Alerts
                 </h2>
                 <div className="flex items-center gap-2">
-                  <span className="text-sm text-muted-foreground">newest first</span>
+                  {hasNewAlert ? (
+                    <span className="alert-pulse-text text-sm font-semibold">new alert</span>
+                  ) : (
+                    <span className="text-sm text-muted-foreground">newest first</span>
+                  )}
                   <Button
                     type="button"
                     variant="ghost"
