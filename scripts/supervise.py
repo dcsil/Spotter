@@ -119,6 +119,8 @@ def main() -> None:
     ap.add_argument("--sim", metavar="SITE", help="also run the footage simulator with this site file")
     ap.add_argument("--speedup", type=float, default=4.0, help="simulator flight speedup (default 4)")
     args, sim_extra = ap.parse_known_args()
+    if sim_extra[:1] == ["--"]:
+        sim_extra = sim_extra[1:]  # argparse keeps the separator, and the simulator rejects it
 
     LOGS.mkdir(exist_ok=True)
     components = build_components(args, sim_extra)

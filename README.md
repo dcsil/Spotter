@@ -66,8 +66,10 @@ This downloads two DroneCrowd fine-tunes and checks their sha256. A fresh `.env`
 **6. Fly.** The supervisor keeps the detection worker and drone adapter running, restarting either within seconds if it crashes:
 
 ```sh
-uv run scripts/supervise.py --sim footage/walmart.json --speedup 4
+uv run scripts/supervise.py --sim footage/walmart.json --speedup 4 -- --publish rtsp
 ```
+
+`--publish rtsp` sends the simulator's video over TCP. The default, WebRTC, drops packets inside Docker on a Mac.
 
 Per-process output is in `logs/`; Ctrl-C stops everything.
 

@@ -43,7 +43,7 @@ You don't need to reload the page. The dashboard checks every 5 seconds and swit
 If it keeps happening with the footage simulator on a Mac:
 
 - Don't use the simulator's `--encoder h264_videotoolbox` option. In our testing it broke the stream the dashboard plays. Leave the default encoder.
-- WebRTC video sent through Docker on a Mac (Docker Desktop or Colima) dropped packets in our testing. Run MediaMTX directly on the Mac instead of in Docker.
+- WebRTC video sent through Docker on a Mac (Docker Desktop or Colima) dropped packets in our testing. Start the simulator with `-- --publish rtsp` at the end of the `supervise.py` command, as the [setup guide](/setup/#step-6--fly) does, or run MediaMTX directly on the Mac instead of in Docker.
 
 ### Zones don't appear on the video
 

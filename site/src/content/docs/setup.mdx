@@ -109,8 +109,10 @@ A fresh `.env` already points `MODEL_PATH` and `IMGSZ` at the night model, so th
 ## Step 6 · Fly
 
 ```sh
-uv run scripts/supervise.py --sim footage/walmart.json --speedup 4
+uv run scripts/supervise.py --sim footage/walmart.json --speedup 4 -- --publish rtsp
 ```
+
+Everything after `--` goes to the simulator. `--publish rtsp` sends its video to the media server over TCP. Without it, the simulator sends WebRTC like the real phone app, which drops packets inside Docker on a Mac, and the dashboard's video keeps cutting out.
 
 This starts three things and keeps them running: the footage simulator (acts exactly like the real DJI controller + drone), the drone adapter (registers the drone, streams telemetry, flies tasks), and the detection worker (finds people, decides breaches). If any of them crashes, the supervisor restarts it within a few seconds — you never need to babysit the processes.
 
