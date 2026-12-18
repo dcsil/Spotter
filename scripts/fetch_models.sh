@@ -23,6 +23,9 @@ fetch() {
   echo "ok: $dest"
 }
 
+# The night model is the default: it finds the people in our own night flights.
+fetch topdown-overnight.pt 05a5bc189803078c9ca09326a7251708479027a67cc9b2069f31fb9d17242e1e
+# Better on dense daytime crowds (eval/results-demo2.md); weaker at night.
 fetch topdown-s.pt 0aca9899eacb20ff7a3cea26097e9e5c060d09b6cac8d893a2dba72121d82c05
 
-echo "Done. Point the worker at the weights with MODEL_PATH=../data/dronecrowd/topdown-s.pt IMGSZ=1920 (see ml-workers/README.md)."
+echo "Done. Point the worker at the weights with MODEL_PATH=../data/dronecrowd/topdown-overnight.pt IMGSZ=1920 (see ml-workers/README.md)."

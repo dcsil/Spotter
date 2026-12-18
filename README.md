@@ -61,7 +61,7 @@ The clip-replay service is deliberately not started: it publishes the same `dron
 ./scripts/fetch_models.sh
 ```
 
-This downloads `topdown-s.pt` — the yolo11s DroneCrowd fine-tune that scored 78% on held-out scenes (eval/results-demo2.md); the base YOLO model detects nothing in straight-down drone footage — and verifies its sha256. `MODEL_PATH` and `IMGSZ` already point at it in a fresh `.env`.
+This downloads two DroneCrowd fine-tunes and checks their sha256. A fresh `.env` already points `MODEL_PATH` and `IMGSZ` at `topdown-overnight.pt`, the night model: it finds the people in our recorded night flights and caught 4 of 4 walk-ins in eval/results-demo4.md. `topdown-s.pt` is better on dense daytime crowds (78% against 42% on held-out scenes, eval/results-demo2.md) but finds almost no one in our night footage. The base YOLO model detects nothing in straight-down drone footage.
 
 **6. Fly.** The supervisor keeps the detection worker and drone adapter running, restarting either within seconds if it crashes:
 

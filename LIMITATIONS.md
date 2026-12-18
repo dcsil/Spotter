@@ -45,6 +45,7 @@ This file tracks deliberate simplifications and open gaps in the beta. See #15.
 ## Detection worker (#8)
 
 - The default model (`yolo11n.pt`, trained on COCO) finds no people in straight-down footage. Straight-down crowds need our DroneCrowd fine-tune, set with `MODEL_PATH`. `./scripts/fetch_models.sh` downloads its weights from the `models-v1` release.
+- The default model (`topdown-overnight.pt`) is the one that finds people in our night flights, but it is weaker on dense crowds: 42% of held-out DroneCrowd frames within ±20% of the count, against 78% for `topdown-s.pt`. `topdown-s.pt` finds almost no one in our night footage (0.1 people per frame on the Main entrance clip, against 17 for the night model). One worker runs one model, so pick it for the footage.
 - Ultralytics YOLO is AGPL-3.0, so Spotter is too (see `LICENSE`). A closed-source build would need an Ultralytics licence or an Apache-2.0 model such as YOLOX.
 - Frame-outline zones (seeded, and every zone on a replay) still drift when the drone moves. Ground zones need a fresh drone pose (under 3 s old); without one they are not watched, and the worker logs it once per zone.
 - A ground zone is only watched where the camera sees the ground: the part outside the view, above the horizon or beyond 1 km is not. The snapshot outline is projected with the pose at the time of the alert, so edges behind the camera are left out.

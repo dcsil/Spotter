@@ -22,7 +22,8 @@ Spotter is in beta. This page lists what it doesn't do yet and where its results
 
 - Alerts are placed on the map assuming flat ground at the drone's takeoff height. On slopes, stairs or roofs, pins land short of or past the real spot. On our test flights the median error was 2.84 m.
 - The drone reports its position about once a second. Pins are accurate while it hovers and looser while it flies or turns.
-- The default detection model finds no people in straight-down video. Straight-down crowds need our fine-tuned model, which the [setup guide](/setup/#step-5--model-weights) downloads.
+- The default detection model finds no people in straight-down video. Straight-down crowds need our fine-tuned models, which the [setup guide](/setup/#step-5--model-weights) downloads.
+- The default model is our night model, which finds the people in our recorded flights. It is weaker on dense crowds than our other fine-tune, `topdown-s.pt`, which in turn finds almost no one at night. A worker runs one model at a time.
 - A person who leaves view and comes back can trigger a second alert.
 - The satellite map loads from Esri's servers, so the dashboard needs internet access, and the imagery can be a few years old.
 
