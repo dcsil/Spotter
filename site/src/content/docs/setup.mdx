@@ -63,7 +63,7 @@ Spotter verifies logins against a Supabase project. You need your own (free tier
 docker compose up -d
 ```
 
-This starts Postgres (the database), SeaweedFS (alert snapshot storage), the Core API, the dashboard, the media gateway (MediaMTX), and a clip replay service.
+This starts Postgres (the database), SeaweedFS (alert snapshot storage), the Core API, the dashboard, and the media gateway (MediaMTX). The clip replay service stays off: it publishes the same `drone1` stream as the simulator in step 6, and the two collide. To replay a clip instead of flying the simulator, start it with `docker compose --profile clip up -d replay`, and don't run the simulator at the same time.
 
 **Expected:** `docker compose ps` shows all services `running`, and within about a minute:
 
@@ -84,10 +84,8 @@ The seed creates the demo event (`evt_demo1`), two drones, the default zones, an
 
 The simulator flies real recorded drone footage: four clips of a retail parking lot, each with a DJI `.SRT` telemetry file that drives the drone's position on the map.
 
-{/* TODO: paste the public footage folder link below once published */}
-
-1. Open the shared footage folder: **public link pending — check back shortly or ask the team**.
-2. Download every `.MP4` and `.SRT` file.
+1. Open the shared footage folder: https://drive.google.com/drive/folders/1Ascl2ifEeg63tz4g1UAWUU2rI1GRSKxG
+2. Download the four pairs the simulator uses: `0001`, `0008`, `0009` and `0010`, each `.MP4` with its `.SRT`. The folder holds three more clips you don't need.
 3. Put them in a folder named exactly `Walmart Drone footage ` at the root of the cloned repo.
 
 **Expected:** `ls "Walmart Drone footage "` lists four `.MP4`/`.SRT` pairs, including `DJI_20261128191852_0008_D.MP4` + `.SRT`. Filenames must not change — `drone-adapter/footage/walmart.json` names them exactly, and the simulator exits with `need <clip> and <srt>` if either half of a pair is missing.
@@ -100,23 +98,18 @@ The simulator flies real recorded drone footage: four clips of a retail parking 
 ./scripts/fetch_models.sh
 ```
 
-**Expected:** `ok: .../data/dronecrowd/topdown-overnight.pt`. The script downloads the DroneCrowd fine-tune from the repo's public `models-v1` release and verifies its sha256 checksum.
+**Expected:** `ok: .../data/dronecrowd/topdown-overnight.pt`, then the same for `topdown-s.pt`. The script downloads two fine-tunes from the repo's public `models-v1` release and checks each sha256. `topdown-overnight.pt` is the night model, the one that finds people in this footage. `topdown-s.pt` is better on dense daytime crowds.
 
 <Aside type="caution">This step is not optional: the base YOLO model that ships by default detects **zero** people in straight-down drone footage (measured across a full clip). The fine-tune finds them.</Aside>
 
-Then set in `.env`:
-
-```
-MODEL_PATH=../data/dronecrowd/topdown-overnight.pt
-IMGSZ=1920
-```
+A fresh `.env` already points `MODEL_PATH` and `IMGSZ` at the night model, so there's nothing to set. On Apple Silicon, uncomment `DEVICE=mps` in `.env`: it's far faster than the CPU default. Leave it commented out on Windows and Linux.
 
 **If the checksum mismatches:** delete the file and re-run the script — never run the worker on an unverified file.
 
 ## Step 6 · Fly
 
 ```sh
-python3 scripts/supervise.py --sim footage/walmart.json --speedup 4
+uv run scripts/supervise.py --sim footage/walmart.json --speedup 4
 ```
 
 This starts three things and keeps them running: the footage simulator (acts exactly like the real DJI controller + drone), the drone adapter (registers the drone, streams telemetry, flies tasks), and the detection worker (finds people, decides breaches). If any of them crashes, the supervisor restarts it within a few seconds — you never need to babysit the processes.
@@ -141,7 +134,7 @@ Ctrl-C stops everything cleanly. To run again later, repeat this step — no oth
    - **Expected:** the dashboard: live video, a satellite map, a **Controls** pill on the left and an **Alerts** pill on the right.
 2. **Controls → Zones** tab: draw a restricted zone on the satellite map around part of a station area (the Main entrance works well) and save it.
 3. **Controls → Fleet** tab: pick the drone, choose the matching station, and **Fly there**.
-   - **Expected:** the telemetry shows the drone flying; the video switches to a flight card, then to the station's footage when it arrives (roughly 20–30 seconds at 4× speed).
+   - **Expected:** the telemetry shows the drone flying; the video switches to a flight card, then to the station's footage when it arrives (about 15 to 30 seconds at 4× speed).
 4. People in the footage walk through your zone. When someone stays inside it for a moment, the **Alerts** pill pulses red.
 5. Open it: the alert is pinned on the satellite map at the person's position with a snapshot. **Confirm** or **Dismiss** it.
 
@@ -157,7 +150,7 @@ You have now completed the primary workflow end to end.
 
 **A process crashed — what do I do?** Nothing. The supervisor restarts it within seconds. If you started the components manually instead, use the supervisor (`scripts/supervise.py`) — that is what it is for.
 
-**The video stutters or briefly shows a recorded clip.** The dashboard falls back to a sample clip when the live stream hiccups and returns on its own. Frequent falling back means the machine is overloaded — close heavy apps (check Activity Monitor) and re-run step 6.
+**The video says "Stalled" or "Reconnecting".** The dashboard plays live video only. **Stalled** means the player is buffering, not that anything crashed. **Reconnecting** means the stream dropped and the player is retrying on its own. If it stays stalled, the machine is overloaded or the simulator's video stopped: close heavy apps and re-run step 6.
 
 **Can I watch without flying anywhere?** Yes — the seeded zones fire on their own once a drone is on station. Drawing your own zone (step 7) is the intended experience, though: zones you draw on the map stay fixed to the ground even while the drone moves.
 
