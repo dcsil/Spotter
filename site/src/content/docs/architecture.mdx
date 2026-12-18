@@ -1,0 +1,39 @@
+---
+title: Architecture
+description: The pieces of the Spotter beta and how they talk to each other.
+---
+
+The beta is a few programs that only meet through the Core API. The dashboard, the detection worker, and the drone adapter call that API. Only the API talks to the database and to snapshot storage.
+
+![Deployment diagram of the beta topology. On-prem: the drone controller, media gateway, detection workers, supervisor watchdog and dashboard on the venue LAN. Cloud: the Core API behind its load balancer, Supabase auth and database, private snapshot storage, and the public distribution artifacts.](../../assets/topology.jpg)
+
+The alpha topology is unchanged underneath: real drone control via WildBridge, live video over WHIP/WebRTC into the on-prem media gateway, the pose-driven satellite map, the on-prem dashboard, and the API on ECS Fargate behind its load balancer all carry over from the alpha architecture review. The letters on the diagram mark what beta adds:
+
+- **F.** Fleet controls in the dashboard. In alpha, sending the drone somewhere was an API call made by hand. In beta the supervisor flies the drone from the console: the Fleet tab lists drones and stations, one click sends a fly-to-station task, and land-at-home returns the drone at minimum altitude. Zones and Fleet sit as tabs beside the live video, and new alerts pulse the Alerts rail instead of hijacking the screen mid-operation.
+- **G.** Supervisor watchdog. The detection worker cannot be containerised — Docker on a Mac cannot reach the GPU — so in alpha a crashed worker or adapter stayed down until someone noticed. A small supervisor script now runs the worker, adapter and simulator as watched children, restarting any of them within seconds of a crash and stopping everything together on Ctrl-C.
+- **H.** Beta distribution. Outsiders run Spotter with no team help, so the inputs they cannot produce themselves are public artifacts: the fine-tuned detection weights as a checksummed GitHub release asset, and the footage clips with their DJI telemetry files via a shared drive folder. Sign-in is self-provisioned — each tester creates a free Supabase project; the database itself is the local Postgres container.
+- The diagram also labels **Esri World Imagery**, which the alpha review omitted: the dashboard's satellite map streams tiles directly from Esri over HTTPS — one of the few pieces that need the internet uplink at all.
+
+Properties carried over from the alpha review: breach alerts require a person to **stay** in the zone briefly, so a foot clipping the edge does not raise one; the same clips and the same zone rule are used when Spotter is compared with other detectors in the eval harness; the paid cloud pieces are created with Terraform and can be torn down between demos while the database stays; and the supervisor's dashboard runs on a machine at the venue so it can take live video on the local network — it is not served from this public site.
+
+## What each part does
+
+| Part | Role |
+| --- | --- |
+| Drone adapter | Registers a DJI drone, routes its video, and flies the tasks it is sent. In the beta this has only been run against a simulator. |
+| Media gateway | Receives the stream and can replay a clip. |
+| Detection worker | Reads the stream, finds people, and applies the zone rules. |
+| Core API | Auth, events, zones, incidents, and supervisor decisions. |
+| Dashboard | The supervisor's screen: the alert list, the snapshot, the map, fleet controls, and dispatch or dismiss. |
+| Supervisor watchdog | Restarts the worker, adapter and simulator within seconds if any of them crash. |
+| This site | The public docs, separate from the dashboard. |
+
+Zones a supervisor draws on the satellite map are outlines on the ground. Seeded demo zones are drawn as fractions of the video frame. Ground outlines stay put when the drone moves; frame outlines drift with the camera.
+
+## Known limits
+
+- `DRONE_AGENT_KEY` is one shared static secret; per-drone credentials are future work.
+- The hub machine is a single point of failure; the watchdog removes the "nobody noticed it crashed" failure mode, not the hardware one.
+- The 64° field of view is measured for one video mode; changing mode or stabilization requires re-measuring it.
+- Simulator stations other than `store_side` assume north — DJI's `.SRT` telemetry carries no heading.
+- Still deferred: message bus, live video to remote posts, dispatch integration, incident history, push updates.

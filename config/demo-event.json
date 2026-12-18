@@ -56,5 +56,43 @@
       "pin": { "x": 0.5, "y": 0.5 },
       "capacity": 6
     }
+  ],
+  "stations": [
+    {
+      "id": "front_lot",
+      "name": "Front lot",
+      "latitude": 43.607535,
+      "longitude": -79.692767,
+      "altitude_m": 69.5,
+      "heading_deg": 219.0,
+      "gimbal_pitch_deg": -90.0
+    },
+    {
+      "id": "far_lot",
+      "name": "Far lot",
+      "latitude": 43.608277,
+      "longitude": -79.693542,
+      "altitude_m": 75.1,
+      "heading_deg": 130.0,
+      "gimbal_pitch_deg": -90.0
+    },
+    {
+      "id": "store_side",
+      "name": "Store side",
+      "latitude": 43.607843,
+      "longitude": -79.693006,
+      "altitude_m": 77.0,
+      "heading_deg": 308.0,
+      "gimbal_pitch_deg": -90.0
+    },
+    {
+      "id": "main_entrance",
+      "name": "Main entrance",
+      "latitude": 43.607545,
+      "longitude": -79.692521,
+      "altitude_m": 77.0,
+      "heading_deg": 307.0,
+      "gimbal_pitch_deg": -90.0
+    }
   ]
 }

@@ -199,7 +199,8 @@ def test_stations_are_per_event(agent_api, auth):
     assert agent_api.get("/v1/events/evt_nope/stations", headers=auth).status_code == 404
     agent_api.put("/v1/events/evt_demo1/stations/gate", json=NORTH_GATE, headers=auth)
     stations = agent_api.get("/v1/events/evt_demo1/stations", headers=auth).json()
-    assert stations == [{"id": "gate", "event_id": "evt_demo1", **NORTH_GATE}]
+    # The seed config pre-loads stations on evt_demo1; the PUT one must be among them.
+    assert {"id": "gate", "event_id": "evt_demo1", **NORTH_GATE} in stations
     assert agent_api.put("/v1/events/evt_demo1/stations/bad id", json=NORTH_GATE, headers=auth).status_code == 422
 
 

@@ -25,7 +25,7 @@ It reads `WORKER_API_KEY` from the repo `.env`. Other settings, from the environ
 | `CORE_API_URL` | required | Public https URL of the Core API |
 | `ZONES_FILE` | off | Eval only, files only: `worker/zones/<clip>.json`. Time-segmented pixel zones replace the API polygons; zone ids are `<VIDEO_SESSION_ID>-<zone id>` and must exist in the API. |
 | `DEVICE` | `cpu` | `mps` on Apple Silicon, `0` for the first CUDA GPU |
-| `MODEL_PATH` | `yolo11n.pt` | Model weights. For straight-down crowds use the DroneCrowd fine-tune (#33) |
+| `MODEL_PATH` | `yolo11n.pt` | Model weights. The base model downloads itself on first run, but it does not detect people in straight-down drone footage — use the DroneCrowd fine-tune (#33) for drone viewpoints: `scripts/fetch_models.sh` downloads `topdown-s.pt` (the yolo11s fine-tune, 78% on held-out DroneCrowd scenes — eval/results-demo2.md) from the `models-v1` release into `data/dronecrowd/`. Set `MODEL_PATH=../data/dronecrowd/topdown-s.pt` |
 | `IMGSZ` | `1280` | Inference size. Use `1920` with the DroneCrowd fine-tune: it was trained on full-resolution crops |
 | `FRAME_STRIDE` | `3` | Files only: run the model on every Nth frame. Live streams always use the newest frame. |
 | `ALERT_LOG` | off | Append each detection as a JSON line, for the eval (#12) |
@@ -54,6 +54,7 @@ The full eval (every labelled clip, scoring, results file) is one command from t
 - **API slow or down:** detections are sent in the background and retried for about a minute with the same `detection_id` (the API drops duplicates), so watching never pauses. Rejections (4xx) aren't retried.
 - **Wrong key or session id:** the worker stops with a message instead of retrying.
 - **Restart:** track IDs get a random per-run offset, so a new run's track 7 isn't folded into the last run's track 7.
+- **Crash:** Docker cannot reach the Mac GPU, so the worker is not containerised. `scripts/supervise.py` (run from the repo root) keeps it and the drone adapter running instead: it restarts either process about 3 s after it exits (never more than 10 s, even if it keeps crashing), and Ctrl-C or SIGTERM stops everything together. Per-process output lands in `logs/<component>.log`. To include the footage simulator: `uv run scripts/supervise.py --sim footage/walmart.json`.
 
 Measure latency with the worker's own timestamps (`captured_at` to `inferred_at`, then the API's `created_at` on the same machine). Docker on a Mac can run a few seconds off the host clock.
 

@@ -45,6 +45,14 @@ CORE_API_URL=http://localhost:8000 DRONE_AGENT_KEY=... DRONE_ID=drn_01 WILDBRIDG
 curl -X POST localhost:8080/sim/manualOverride      # simulate the pilot taking over
 ```
 
+For a demo or a hub machine, `scripts/supervise.py` (from the repo root) runs the adapter and worker — and optionally the simulator — and restarts each within a few seconds if it crashes:
+
+```sh
+uv run scripts/supervise.py --sim footage/walmart.json --speedup 4
+```
+
+Ctrl-C (or SIGTERM) stops the whole stack. Output per process is in `logs/`. If a crashed component left an orphaned child behind (e.g. the `uv` launcher was killed rather than the process itself), clean up with `pkill -f adapter.main` / `pkill -f worker.main` before relying on the supervisor.
+
 ## Run it with the Mini 4 Pro and RC-N2
 
 1. **WildBridge on the phone.** Build [WildBridge](https://github.com/WildDrone/WildBridge) (MIT, pinned at `06e6bbc`; MSDK 5.17.0, which supports the Mini 4 Pro with RC-N2/N3) in Android Studio with a DJI developer app key, install it on the Android phone, and connect the phone to the RC-N2. Its successor, Lyrebird, is source-available under BUSL-1.1 (no production use until 2028), so we stay on WildBridge.
