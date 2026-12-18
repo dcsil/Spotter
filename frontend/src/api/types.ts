@@ -42,6 +42,24 @@ export interface Telemetry {
   gimbal_yaw_deg?: number | null;
   battery_percent?: number | null;
   manual_override?: boolean | null;
+  home_latitude?: number | null;
+  home_longitude?: number | null;
+}
+
+/** Where to watch from, as a fly-to target. */
+export interface PoseInput {
+  latitude: number;
+  longitude: number;
+  altitude_m: number;
+  heading_deg: number;
+  gimbal_pitch_deg: number;
+}
+
+export interface DroneTask {
+  id: string;
+  status: "pending" | "accepted" | "enroute" | "arrived" | "cancelled" | "done" | "failed";
+  station_id: string | null;
+  created_by: string | null;
 }
 
 export interface Drone {
@@ -53,6 +71,8 @@ export interface Drone {
   telemetry: Telemetry | null;
   /** Horizontal field of view of its video; null if its model isn't configured. */
   camera_hfov_deg: number | null;
+  /** The open task: pending, accepted or arrived. */
+  task: DroneTask | null;
 }
 
 export interface Zone {

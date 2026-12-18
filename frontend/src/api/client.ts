@@ -1,7 +1,9 @@
 import type {
   Drone,
+  DroneTask,
   EventDetails,
   Incident,
+  PoseInput,
   Station,
   Supervisor,
   TokenResponse,
@@ -99,6 +101,14 @@ export async function deleteZone(token: string, eventId: string, zoneId: string)
 
 export function listDrones(token: string) {
   return json<Drone[]>("/v1/drones", { token });
+}
+
+export function createTask(token: string, droneId: string, target: { station_id: string } | { pose: PoseInput }) {
+  return json<DroneTask>(`/v1/drones/${droneId}/tasks`, {
+    token,
+    method: "POST",
+    body: target,
+  });
 }
 
 export function listNewIncidents(token: string, eventId: string) {

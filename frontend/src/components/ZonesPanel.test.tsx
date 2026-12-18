@@ -69,6 +69,7 @@ const flyingDrone: Drone = {
   last_seen_at: null,
   camera_hfov_deg: null,
   telemetry: { latitude: 35.005, longitude: -80.0, altitude_m: 50, gimbal_pitch_deg: -90, gimbal_yaw_deg: 0 },
+  task: null,
 };
 
 let onChanged: ReturnType<typeof vi.fn<() => Promise<void>>>;

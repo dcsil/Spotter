@@ -429,14 +429,19 @@ class WhipRelay:
 
 
 class Publisher:
-    """Encodes raw frames to H.264 and publishes them over WebRTC (WHIP), as WildBridge does. Restarts if MediaMTX
-    goes away."""
+    """Encodes raw frames to H.264 and publishes them: over WebRTC (WHIP), as WildBridge does, or over RTSP/TCP
+    straight to MediaMTX when UDP loss makes WHIP stutter. Restarts if MediaMTX goes away."""
 
-    def __init__(self, url: str, width: int, height: int, fps: float, encoder: str = "libx264"):
+    def __init__(
+        self, url: str, width: int, height: int, fps: float, encoder: str = "libx264", rtsp: str | None = None
+    ):
         self.url, self.width, self.height, self.fps, self.encoder = url, width, height, fps, encoder
-        u = httpx.URL(url)
-        self._relay = WhipRelay(f"{u.scheme}://{u.host}:{u.port or WHIP_PORT}")
-        self._path = u.path
+        self._rtsp = rtsp
+        self._relay: WhipRelay | None = None
+        if rtsp is None:
+            u = httpx.URL(url)
+            self._relay = WhipRelay(f"{u.scheme}://{u.host}:{u.port or WHIP_PORT}")
+            self._path = u.path
         self._proc: subprocess.Popen | None = None
         self._retry_at = 0.0
 
@@ -458,17 +463,22 @@ class Publisher:
                 "4M",
             ]
         )
+        output = (
+            ["-f", "rtsp", "-rtsp_transport", "tcp", self._rtsp]
+            if self._rtsp is not None
+            else ["-f", "whip", self._relay.url + self._path]
+        )
         self._proc = subprocess.Popen(
             [
                 *("ffmpeg", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "yuv420p"),
                 *("-s", f"{self.width}x{self.height}", "-framerate", f"{self.fps}", "-i", "pipe:0", "-an"),
                 *codec,
                 *("-bf", "0", "-pix_fmt", "yuv420p", "-g", str(round(self.fps))),
-                *("-f", "whip", self._relay.url + self._path),
+                *output,
             ],
             stdin=subprocess.PIPE,
         )
-        log.info("publishing video to %s (WHIP)", self.url)
+        log.info("publishing video to %s", self._rtsp if self._rtsp is not None else f"{self.url} (WHIP)")
 
     def __call__(self, frame: bytes) -> None:
         if self._proc is None or self._proc.poll() is not None:
@@ -486,7 +496,8 @@ class Publisher:
     def close(self) -> None:
         if self._proc is not None:
             self._proc.kill()
-        self._relay.close()
+        if self._relay is not None:
+            self._relay.close()
 
 
 class Video:
@@ -581,6 +592,12 @@ def main() -> None:
     ap.add_argument("--size", default="1920x1080", help="video size sent to MediaMTX")
     ap.add_argument("--fps", type=float, default=30000 / 1001)
     ap.add_argument("--encoder", choices=["libx264", "h264_videotoolbox"], default="libx264")
+    ap.add_argument(
+        "--publish",
+        choices=["whip", "rtsp"],
+        default="whip",
+        help="whip: as WildBridge does it. rtsp: TCP straight to MediaMTX; no UDP packet loss, so no stutter",
+    )
     ap.add_argument("--no-video", action="store_true", help="telemetry and commands only")
     ap.add_argument("--print-stations", action="store_true", help="print the stations as the Core API takes them")
     ap.add_argument(
@@ -615,9 +632,12 @@ def main() -> None:
         with lock:
             if args.no_video or started:
                 return
-            publisher = Publisher(
-                whip_url(args.whip_server, client_ip, args.name), width, height, args.fps, args.encoder
-            )
+            whip = whip_url(args.whip_server, client_ip, args.name)
+            rtsp = None
+            if args.publish == "rtsp":
+                host = httpx.URL(whip).host
+                rtsp = f"rtsp://{host}:8554/{args.name.strip() or 'drone1'}"
+            publisher = Publisher(whip, width, height, args.fps, args.encoder, rtsp=rtsp)
             video = Video(drone, publisher, width, height)
             started.append((video, publisher))
         threading.Thread(target=video.run, args=(args.fps, stop), daemon=True).start()
