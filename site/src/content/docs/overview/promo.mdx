@@ -3,12 +3,20 @@ title: Promo
 description: What Spotter is, for someone seeing it for the first time.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
-
 Spotter is a crowd-safety tool for an outdoor event. A drone streams video to a laptop at the venue. Spotter finds the people in that video. When someone walks into a closed zone, or an area holds more people than its limit, a supervisor gets an alert pinned on a satellite map, with a snapshot of the moment. The supervisor confirms the alert or dismisses it.
 
 Spotter is a University of Toronto CSC491 capstone, now in beta. This site is the public guide. You do not need access to the source to read it.
 
 ## Promo video
 
-<Aside type="note">Coming soon. The short video will play on this page.</Aside>
+<iframe
+  src="https://www.youtube-nocookie.com/embed/5ftXX7keH5Y"
+  title="Spotter promo video"
+  style={{ width: '100%', aspectRatio: '16 / 9', border: 0 }}
+  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+  allowFullScreen
+></iframe>
+
+If the video doesn't load, [watch it on YouTube](https://youtu.be/5ftXX7keH5Y).
+
+The video was recorded on the running Spotter stack, with one of our drone flights replayed through it. The opening aerial footage is from the DroneCrowd dataset, and the map imagery is from Esri.
