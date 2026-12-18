@@ -1,0 +1,113 @@
+---
+// The floating Alerts box, drawn as an SVG fragment to sit inside DashFrame.
+// Follows Dashboard.tsx, IncidentList.tsx, IncidentDetail.tsx and DecisionControls.tsx.
+interface Props {
+	view: 'collapsed' | 'empty' | 'list' | 'detail';
+	/** Top edge. Use 38, or 58 under the red banner. */
+	top?: number;
+	/** Rows in the list view, or the count shown when collapsed. */
+	count?: number;
+	/** "on map" or "no map" on the row. */
+	mapLabel?: 'on map' | 'no map';
+	/** In the detail map, a person pin or the zone's own marker. */
+	pin?: 'person' | 'zone';
+	/** Text typed in the dismiss reason box. */
+	reason?: string;
+	/** Show the 409 message under the buttons. */
+	decided?: boolean;
+	/** What the snapshot area shows. */
+	snapshot?: 'ok' | 'failed';
+	ring?: 'row' | 'confirm' | 'dismiss' | 'reason' | 'map' | 'snapshot' | 'box';
+}
+const { view, top = 38, count = 1, mapLabel = 'on map', pin = 'person', reason = '', decided = false, snapshot = 'ok', ring } = Astro.props;
+const x = 346;
+const w = 206;
+const ix = x + 12;
+const iw = w - 24;
+const heights = { collapsed: 34, empty: 72, list: 142, detail: 294 };
+const h = heights[view];
+const ringStyle = { fill: 'none', stroke: '#fbbf24', 'stroke-width': 2.5 };
+---
+
+<g>
+	<rect x={x} y={top} width={w} height={h} rx="12" fill="#0d1524" fill-opacity="0.96" stroke="#26334f" />
+	<text x={ix} y={top + 22} font-size="12" font-weight="700" fill="#f8fafc">{view === 'collapsed' ? `Alerts (${count})` : 'Alerts'}</text>
+	<text x={x + w - 14} y={top + 22} text-anchor="end" font-size="11" fill="#94a3b8">{view === 'collapsed' ? '«' : '»'}</text>
+	{view !== 'collapsed' && view !== 'detail' && <text x={x + w - 30} y={top + 22} text-anchor="end" font-size="8.5" fill="#94a3b8">newest first</text>}
+
+	{view === 'empty' && <text x={ix} y={top + 50} font-size="10" fill="#94a3b8">No new alerts.</text>}
+
+	{view === 'list' && (
+		<g>
+			<rect x={ix} y={top + 34} width="58" height="20" rx="6" fill="rgba(37,99,235,0.15)" stroke="#2563eb" />
+			<text x={ix + 29} y={top + 48} text-anchor="middle" font-size="9" fill="#f8fafc">All {count}</text>
+			<rect x={ix + 64} y={top + 34} width="62" height="20" rx="6" fill="none" stroke="#26334f" />
+			<text x={ix + 95} y={top + 48} text-anchor="middle" font-size="9" fill="#94a3b8">Breach {count}</text>
+			<rect x={ix + 132} y={top + 34} width="50" height="20" rx="6" fill="none" stroke="#26334f" />
+			<text x={ix + 157} y={top + 48} text-anchor="middle" font-size="9" fill="#94a3b8">Crowd 0</text>
+
+			<rect x={ix} y={top + 64} width={iw} height="64" rx="8" fill="#111b2e" stroke="#26334f" />
+			<circle cx={ix + 12} cy={top + 96} r="5" fill="#f97316" />
+			<text x={ix + 26} y={top + 86} font-size="11" font-weight="700" fill="#f8fafc">Zone breach</text>
+			<text x={ix + 26} y={top + 101} font-size="8.5" fill="#94a3b8">Main entrance</text>
+			<text x={ix + 26} y={top + 114} font-size="8.5" fill="#94a3b8">10:42:07</text>
+			<text x={ix + iw - 8} y={top + 90} text-anchor="end" font-size="12" font-weight="700" fill="#f8fafc">87%</text>
+			<text x={ix + iw - 8} y={top + 104} text-anchor="end" font-size="8.5" fill="#94a3b8">{mapLabel}</text>
+			{ring === 'row' && <rect x={ix - 3} y={top + 61} width={iw + 6} height="70" rx="10" {...ringStyle} />}
+		</g>
+	)}
+
+	{view === 'detail' && (
+		<g>
+			<rect x={ix} y={top + 30} width="56" height="17" rx="5" fill="none" stroke="#3b4a6b" />
+			<text x={ix + 28} y={top + 42} text-anchor="middle" font-size="9" fill="#f8fafc">All alerts</text>
+			<text x={ix} y={top + 64} font-size="12" font-weight="700" fill="#f97316">Zone breach</text>
+			<text x={ix} y={top + 77} font-size="8.5" fill="#94a3b8">Main entrance · restricted</text>
+
+			{snapshot === 'ok' ? (
+				<g>
+					<rect x={ix} y={top + 83} width={iw} height="44" rx="4" fill="#1b2744" />
+					<circle cx={ix + 40} cy={top + 104} r="4" fill="#64748b" />
+					<rect x={ix + 37} y={top + 108} width="6" height="12" rx="2" fill="#64748b" />
+					<circle cx={ix + 62} cy={top + 106} r="4" fill="#64748b" />
+					<rect x={ix + 59} y={top + 110} width="6" height="12" rx="2" fill="#64748b" />
+					<polygon points={`${ix + 22},${top + 92} ${ix + 88},${top + 92} ${ix + 94},${top + 124} ${ix + 18},${top + 124}`} fill="none" stroke="#2ee6e6" stroke-width="1.2" stroke-dasharray="4 2" />
+				</g>
+			) : (
+				<g>
+					<rect x={ix} y={top + 83} width={iw} height="44" rx="4" fill="none" stroke="#26334f" stroke-dasharray="4 3" />
+					<text x={ix + iw / 2} y={top + 109} text-anchor="middle" font-size="9" fill="#94a3b8">Snapshot unavailable.</text>
+				</g>
+			)}
+			{ring === 'snapshot' && <rect x={ix - 3} y={top + 80} width={iw + 6} height="50" rx="6" {...ringStyle} />}
+			<text x={ix} y={top + 139} font-size="8.5" fill="#94a3b8">0.87 · 10:42:07</text>
+
+			<rect x={ix} y={top + 145} width={iw} height="40" rx="4" fill="#243246" />
+			<polygon points={`${ix + 22},${top + 155} ${ix + 90},${top + 152} ${ix + 98},${top + 178} ${ix + 18},${top + 180}`} fill="rgba(37,99,235,0.25)" stroke="#60a5fa" stroke-width="1.2" />
+			{pin === 'person' ? (
+				<circle cx={ix + 56} cy={top + 166} r="5" fill="#f97316" stroke="#fff" stroke-width="1.5" />
+			) : (
+				<g>
+					<rect x={ix + 50} y={top + 160} width="12" height="12" rx="2" fill="none" stroke="#fff" stroke-width="1.5" />
+					<circle cx={ix + 56} cy={top + 166} r="2" fill="#fff" />
+				</g>
+			)}
+			<text x={ix + iw - 4} y={top + 180} text-anchor="end" font-size="7.5" fill="#cbd5e1">{pin === 'person' ? 'person' : 'zone marker'}</text>
+			{ring === 'map' && <rect x={ix - 3} y={top + 142} width={iw + 6} height="46" rx="6" {...ringStyle} />}
+
+			<text x={ix} y={top + 199} font-size="8.5" fill="#94a3b8">Dismiss reason (optional)</text>
+			<rect x={ix} y={top + 204} width={iw} height="17" rx="5" fill="none" stroke="#3b4a6b" />
+			{reason && <text x={ix + 6} y={top + 216} font-size="9" fill="#f8fafc">{reason}</text>}
+			{ring === 'reason' && <rect x={ix - 3} y={top + 201} width={iw + 6} height="23" rx="7" {...ringStyle} />}
+
+			<rect x={ix} y={top + 227} width={iw} height="20" rx="6" fill="#2563eb" />
+			<text x={ix + iw / 2} y={top + 241} text-anchor="middle" font-size="10" font-weight="600" fill="#fff">Confirm</text>
+			{ring === 'confirm' && <rect x={ix - 3} y={top + 224} width={iw + 6} height="26" rx="8" {...ringStyle} />}
+			<rect x={ix} y={top + 251} width={iw} height="20" rx="6" fill="none" stroke="#3b4a6b" />
+			<text x={ix + iw / 2} y={top + 265} text-anchor="middle" font-size="10" font-weight="600" fill="#f8fafc">Dismiss</text>
+			{ring === 'dismiss' && <rect x={ix - 3} y={top + 248} width={iw + 6} height="26" rx="8" {...ringStyle} />}
+			{decided && <text x={ix} y={top + 285} font-size="9" fill="#f87171">Already decided by someone else.</text>}
+		</g>
+	)}
+	{ring === 'box' && <rect x={x - 3} y={top - 3} width={w + 6} height={h + 6} rx="14" {...ringStyle} />}
+</g>
