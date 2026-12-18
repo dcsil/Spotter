@@ -36,6 +36,8 @@ def _store_frame(incident: Incident, evidence_ref: str | None, crop_ref: str | N
         return
     incident.evidence_ref = evidence_ref
     incident.crop_ref = crop_ref
+
+
 # Detections this close together are one incident: same track and zone for breaches, same zone for crowding.
 FOLD_WINDOW = timedelta(seconds=60)
 Id = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")]

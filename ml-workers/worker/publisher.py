@@ -182,9 +182,7 @@ def encode_crop(image: np.ndarray, alert: Breach | Crowding) -> bytes | None:
     short = min(ch, cw)
     if short < MIN_CROP_PX:
         scale = MIN_CROP_PX / short
-        crop = cv2.resize(
-            crop, (max(1, round(cw * scale)), max(1, round(ch * scale))), interpolation=cv2.INTER_CUBIC
-        )
+        crop = cv2.resize(crop, (max(1, round(cw * scale)), max(1, round(ch * scale))), interpolation=cv2.INTER_CUBIC)
     ok, jpeg = cv2.imencode(".jpg", crop, [cv2.IMWRITE_JPEG_QUALITY, 90])
     return jpeg.tobytes() if ok else None
 
