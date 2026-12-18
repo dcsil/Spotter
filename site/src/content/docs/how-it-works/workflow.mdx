@@ -1,14 +1,146 @@
 ---
 title: Workflow
-description: How a picture from the drone becomes a decision.
+description: How a picture from the drone becomes a decision, drawn from the supervisor dashboard, and what happens when something breaks.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+import DashFrame from '../../../components/workflow/DashFrame.astro';
+import AlertsBox from '../../../components/workflow/AlertsBox.astro';
+import LoginFrame from '../../../components/workflow/LoginFrame.astro';
+import ZonesFrame from '../../../components/workflow/ZonesFrame.astro';
+import WorkflowStep from '../../../components/workflow/WorkflowStep.astro';
 
-<Aside type="note">Coming soon. The workflow infographic will replace this outline.</Aside>
+Each step below is a drawing of the supervisor dashboard, with what you do and what Spotter does. The frames are redrawn for this page, not screenshots, and the names and times in them are made up. A yellow ring marks the part to look at.
 
-1. A drone streams video to a laptop at the venue.
-2. Spotter detects the people in the frames.
-3. A closed zone, or a zone over its people limit, raises an alert.
-4. The dashboard shows that alert with a snapshot and a pin on the map.
-5. A supervisor dispatches someone or dismisses the alert. The decision is saved, and the alert leaves the new list.
+## 1. From drone to alert
+
+<WorkflowStep n="1" title="Sign in">
+  <LoginFrame ring="button" />
+  <span slot="you">Type your email and password and press Sign in.</span>
+  <span slot="system">Checks the login, and lets in only emails on the venue's supervisor list.</span>
+  <span slot="branch">Wrong password, or an email that is not on the supervisor list. See U.</span>
+</WorkflowStep>
+
+<WorkflowStep n="2" title="Draw a zone">
+  <ZonesFrame ring="save" />
+  <span slot="you">Open Zones and press Draw a new zone. Click the corners on the satellite map, name the zone, pick a type and press Save.</span>
+  <span slot="system">Saves the outline as a ground zone. The worker starts watching it within about 2 seconds.</span>
+  <span slot="branch">Save stays off and a red line says why. See V.</span>
+</WorkflowStep>
+
+<WorkflowStep n="3" title="Watch">
+  <DashFrame label="Dashboard with a Live pill, the zone outline on the video and an Alerts box that says No new alerts." pill="Live" ring="pill" zoneOverlay>
+    <AlertsBox view="empty" />
+  </DashFrame>
+  <span slot="you">Watch the live video. The pill says Live and the Alerts box says No new alerts.</span>
+  <span slot="system">The worker finds the people in each frame and checks them against your zone.</span>
+  <span slot="branch">The picture stalls or goes away. See X.</span>
+</WorkflowStep>
+
+<WorkflowStep n="4" title="An alert arrives">
+  <DashFrame label="Dashboard with the Alerts box open on one new Zone breach row, 87 percent, on map." pill="Live" zoneOverlay>
+    <AlertsBox view="list" ring="row" />
+  </DashFrame>
+  <span slot="you">The Alerts box opens by itself with a new row. Select it.</span>
+  <span slot="system">Raises the alert when a person stays in a closed zone, or when a zone holds more people than its limit. A foot clipping the edge does not count. Saves it with a snapshot and a map pin. The list refreshes about every 1.5 seconds.</span>
+  <span slot="branch">No alert appears and a red banner shows. See Z.</span>
+</WorkflowStep>
+
+<WorkflowStep n="5" title="Review">
+  <DashFrame label="Dashboard with an alert open: snapshot, map pin, a dismiss reason box, and Confirm and Dismiss buttons." pill="Live">
+    <AlertsBox view="detail" ring="snapshot" />
+  </DashFrame>
+  <span slot="you">Read the zone, the confidence and the time. Look at the snapshot and the pin on the map.</span>
+  <span slot="system">Marks the alert as seen. Nothing is decided until you choose.</span>
+  <span slot="branch">The snapshot does not load, or the pin is the zone marker. See W and Y.</span>
+</WorkflowStep>
+
+## 2. Confirm or dismiss
+
+<WorkflowStep n="A" title="Confirm">
+  <DashFrame label="Alert open with the Confirm button ringed." pill="Live">
+    <AlertsBox view="detail" ring="confirm" />
+  </DashFrame>
+  <span slot="you">Press Confirm when the breach is real and you are sending someone.</span>
+  <span slot="system">Records a dispatch, saved with your user id.</span>
+  <span slot="branch">Someone else decided first (C), or the API is down (Z).</span>
+</WorkflowStep>
+
+<WorkflowStep n="B" title="Dismiss">
+  <DashFrame label="Alert open with a reason typed in and the Dismiss button ringed." pill="Live">
+    <AlertsBox view="detail" reason="Staff, not a visitor" ring="dismiss" />
+  </DashFrame>
+  <span slot="you">Press Dismiss when it is not a breach. You can type a reason first, up to 500 characters.</span>
+  <span slot="system">Records the dismissal with your reason.</span>
+  <span slot="branch">Someone else decided first (C), or the API is down (Z).</span>
+</WorkflowStep>
+
+<WorkflowStep n="C" title="Someone else decided first">
+  <DashFrame label="Alert open with a red line under the buttons: Already decided by someone else." pill="Live">
+    <AlertsBox view="detail" decided />
+  </DashFrame>
+  <span slot="see">A red line under the buttons: "Already decided by someone else."</span>
+  <span slot="you">Take the next alert.</span>
+  <span slot="system">Keeps the first decision it saved and refreshes the list.</span>
+</WorkflowStep>
+
+<WorkflowStep n="D" title="The alert leaves the list">
+  <DashFrame label="Dashboard with the Alerts box empty again." pill="Live" zoneOverlay>
+    <AlertsBox view="empty" ring="box" />
+  </DashFrame>
+  <span slot="you">Nothing to do. The next alert opens the box again.</span>
+  <span slot="system">Drops the decided alert from the new list.</span>
+</WorkflowStep>
+
+## 3. When something breaks
+
+<WorkflowStep n="U" title="Sign-in fails">
+  <LoginFrame error="Supervisor access required" ring="fields" label="Sign-in page with a red line: Supervisor access required." />
+  <span slot="see">A red line under the fields. It says "Supervisor access required" when the email is not on the venue's list, and "Wrong email or password" when the user is missing or not confirmed.</span>
+  <span slot="you">Check the address and password, or ask whoever runs the venue to add your email.</span>
+  <span slot="system">Does not sign you in and keeps the form open.</span>
+</WorkflowStep>
+
+<WorkflowStep n="V" title="A zone will not save">
+  <ZonesFrame problem="Zone outline crosses itself." ring="map" label="Zones panel with a self-crossing outline, a red line saying Zone outline crosses itself, and Save switched off." />
+  <span slot="see">The outline turns red, a red line says why, and Save is off.</span>
+  <span slot="you">Drag a corner to untangle the outline, or click one to remove it. A zone needs a name and at least 3 corners.</span>
+  <span slot="system">Refuses to save until the problem is gone. Zones under 1 square metre are refused too.</span>
+</WorkflowStep>
+
+<WorkflowStep n="W" title="No snapshot">
+  <DashFrame label="Alert open with Snapshot unavailable where the picture should be." pill="Live">
+    <AlertsBox view="detail" snapshot="failed" ring="snapshot" />
+  </DashFrame>
+  <span slot="see">The picture is replaced by "Snapshot unavailable."</span>
+  <span slot="you">Judge the alert from the live video and the map pin. You can still Confirm or Dismiss.</span>
+  <span slot="system">Keeps the alert and its decision buttons. Snapshot storage is separate from the database.</span>
+</WorkflowStep>
+
+<WorkflowStep n="X" title="Live video down">
+  <DashFrame label="Dashboard with a Reconnecting pill and the message Live video lost. Reconnecting." pill="Reconnecting" ring="pill" videoMsg="Live video lost. Reconnecting…">
+    <AlertsBox view="list" />
+  </DashFrame>
+  <span slot="see">The pill says Stalled or Reconnecting, and the video says why. No recorded clip plays in its place.</span>
+  <span slot="you">Wait. Alerts already in the list can still be decided.</span>
+  <span slot="system">Keeps checking the stream and goes back to Live when it returns, about 4 seconds in the local test.</span>
+</WorkflowStep>
+
+<WorkflowStep n="Y" title="Stale drone position">
+  <DashFrame label="Alert open whose map shows the zone's own marker instead of a person pin." pill="Live">
+    <AlertsBox view="detail" pin="zone" ring="map" />
+  </DashFrame>
+  <span slot="see">The map shows the zone's own marker, not a pin on the person. In the list, the row says no map.</span>
+  <span slot="you">Check the snapshot. The marker shows the zone, not where the person stood.</span>
+  <span slot="system">Drops a drone position older than about 3 seconds. It does not watch ground zones until a fresh one arrives, so alerts from them stop.</span>
+</WorkflowStep>
+
+<WorkflowStep n="Z" title="API unreachable">
+  <DashFrame label="Dashboard with a red banner: Alert feed unavailable, Retrying." pill="Live" banner="Alert feed unavailable (Failed to fetch). Retrying…">
+    <AlertsBox view="list" top={58} mapLabel="no map" />
+  </DashFrame>
+  <span slot="see">A red banner: "Alert feed unavailable … Retrying…"</span>
+  <span slot="you">Wait. A decision cannot be saved until the API answers.</span>
+  <span slot="system">Keeps retrying the alert feed. If the API stays down for more than about a minute, detections from that gap are not delivered.</span>
+</WorkflowStep>
+
+The full list of limits is on [Limitations](/limitations/).

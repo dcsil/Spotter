@@ -1,16 +1,29 @@
 ---
 title: Getting started
-description: Sign in and handle one alert.
+description: What Spotter is, who it is for, and the shortest path to your first alert.
 ---
 
-You need the dashboard address and a supervisor account from the person running the venue. The beta does not have a public signup.
+Spotter watches drone video for people standing in closed zones and for zones that hold too many people. When it finds one, it saves an alert with a snapshot and a pin on the map. A supervisor reads the alert on the dashboard and confirms or dismisses it.
 
-1. Open the dashboard and sign in with that email and password.
-2. Wait until **New alerts** shows at least one alert. The list refreshes about every 1.5 seconds. The screen is built for a single event, so you will not see a menu of past events.
-3. Select an alert. Read the zone name, the confidence, and the time, and look at the snapshot.
-4. Check the map pin. A dot from the detection is right while the camera is near the view used to place it. Otherwise the pin falls back to the zone's own marker.
-5. Choose **Dispatch** or **Dismiss**. A dismiss can include a short reason. When the decision is saved, the alert leaves the new list.
+It is for the supervisor of a venue or event, someone who has to decide whether to send help. You need an account from whoever runs the event. The beta has no public signup.
 
-If the decision says someone else already handled it, pick the next alert. If the feed says it is unavailable, wait and refresh; the list depends on the API being up.
+## The shortest path to a first alert
 
-Sign in again when the session expires. The dashboard does not refresh the login on its own.
+1. Finish [Setup](/setup/). It takes about 30 minutes plus downloads and ends with the dashboard open and a simulated drone flying real footage.
+2. Follow the [Tutorial](/tutorial/). It draws a zone, sends the drone and waits for the first breach.
+3. Sign in to the dashboard with your supervisor email and password.
+4. Wait for an alert. The **Alerts** box opens by itself when one arrives. The list refreshes about every 1.5 seconds. The dashboard serves one event, so there is no menu of past events.
+5. Select the alert. Read the zone name, the confidence and the time, and look at the snapshot.
+6. Check the map pin. It is right while the camera is near the view used to place it. Otherwise the pin falls back to the zone's own marker.
+7. Choose **Confirm** or **Dismiss**. A dismiss can include a short reason. When the decision is saved, the alert leaves the new list.
+
+The [Workflow](/how-it-works/workflow/) page draws this path and the three things that can go wrong on it.
+
+## Good to know
+
+- If the screen says someone else already decided the alert, take the next one.
+- If the feed says it is unavailable, wait. The list needs the API to be up.
+- The login does not refresh itself. Sign in again when the session expires.
+- Alerts appear on the dashboard only. Nothing goes out by text, email or push.
+
+Next, see [Features](/docs/features/) for what each part does and where it stops.

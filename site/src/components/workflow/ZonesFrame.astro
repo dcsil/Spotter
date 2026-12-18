@@ -1,0 +1,59 @@
+---
+// Drawn frame of the Zones panel while a new zone is being drawn
+// (frontend/src/components/ZonesPanel.tsx), inside the dashboard.
+import DashFrame from './DashFrame.astro';
+import AlertsBox from './AlertsBox.astro';
+interface Props {
+	label?: string;
+	/** Show the red problem line and a disabled Save. */
+	problem?: string;
+	ring?: 'save' | 'map';
+}
+const { label = 'Zones panel with a satellite map, a zone being drawn, a name, a type and a Save button', problem, ring } = Astro.props;
+const px = 12;
+const py = 38;
+const pw = 318;
+const ix = px + 14;
+const iw = pw - 28;
+---
+
+<DashFrame label={label} pill="Live" zonesOn>
+	<rect x={px} y={py} width={pw} height="294" rx="12" fill="#0d1524" fill-opacity="0.96" stroke="#26334f" />
+	<text x={ix} y={py + 24} font-size="12" font-weight="700" fill="#f8fafc">Zones</text>
+	<rect x={px + pw - 56} y={py + 10} width="42" height="18" rx="5" fill="none" stroke="#3b4a6b" />
+	<text x={px + pw - 35} y={py + 23} text-anchor="middle" font-size="9" fill="#f8fafc">Close</text>
+
+	<text x={ix} y={py + 46} font-size="9" fill="#94a3b8">Go to</text>
+	<rect x={ix + 34} y={py + 35} width={iw - 34} height="18" rx="5" fill="none" stroke="#3b4a6b" />
+	<text x={ix + 42} y={py + 47} font-size="9" fill="#94a3b8">Pick a station or the drone</text>
+
+	<rect x={ix} y={py + 62} width={iw} height="90" rx="6" fill="#2a3b2c" />
+	<rect x={ix + 20} y={py + 100} width="120" height="10" fill="#3a4a54" />
+	<rect x={ix + 150} y={py + 68} width="100" height="36" fill="#34463a" />
+	{problem ? (
+		<polygon points={`${ix + 60},${py + 80} ${ix + 190},${py + 128} ${ix + 190},${py + 82} ${ix + 60},${py + 130}`} fill="rgba(248,113,113,0.2)" stroke="#f87171" stroke-width="1.5" />
+	) : (
+		<polygon points={`${ix + 60},${py + 80} ${ix + 170},${py + 74} ${ix + 190},${py + 128} ${ix + 74},${py + 138}`} fill="rgba(37,99,235,0.3)" stroke="#60a5fa" stroke-width="1.5" />
+	)}
+	{(problem
+		? [[60, 80], [190, 128], [190, 82], [60, 130]]
+		: [[60, 80], [170, 74], [190, 128], [74, 138]]
+	).map(([cx, cy]) => <circle cx={ix + cx} cy={py + cy} r="4" fill="#fff" stroke={problem ? '#f87171' : '#2563eb'} stroke-width="1.5" />)}
+	{ring === 'map' && <rect x={ix - 3} y={py + 59} width={iw + 6} height="96" rx="9" fill="none" stroke="#fbbf24" stroke-width="2.5" />}
+
+	<text x={ix} y={py + 180} font-size="9" fill="#94a3b8">Name</text>
+	<rect x={ix + 40} y={py + 169} width={iw - 40} height="18" rx="5" fill="none" stroke="#3b4a6b" />
+	<text x={ix + 48} y={py + 181} font-size="9.5" fill="#f8fafc">Main entrance</text>
+	<text x={ix} y={py + 204} font-size="9" fill="#94a3b8">Type</text>
+	<rect x={ix + 40} y={py + 193} width={iw - 40} height="18" rx="5" fill="none" stroke="#3b4a6b" />
+	<text x={ix + 48} y={py + 205} font-size="9.5" fill="#f8fafc">Restricted</text>
+	<text x={ix} y={py + 228} font-size="9" fill={problem ? '#f87171' : '#94a3b8'}>{problem ?? 'Drag a corner to move it, click one to remove it.'}</text>
+
+	<rect x={ix} y={py + 240} width="58" height="22" rx="6" fill="#2563eb" fill-opacity={problem ? '0.35' : '1'} />
+	<text x={ix + 29} y={py + 255} text-anchor="middle" font-size="10" font-weight="600" fill="#fff" fill-opacity={problem ? '0.5' : '1'}>Save</text>
+	<rect x={ix + 66} y={py + 240} width="58" height="22" rx="6" fill="none" stroke="#3b4a6b" />
+	<text x={ix + 95} y={py + 255} text-anchor="middle" font-size="10" fill="#f8fafc">Cancel</text>
+	{ring === 'save' && <rect x={ix - 3} y={py + 237} width="64" height="28" rx="8" fill="none" stroke="#fbbf24" stroke-width="2.5" />}
+
+	<AlertsBox view="collapsed" count={0} />
+</DashFrame>

@@ -1,0 +1,80 @@
+---
+// One step of a workflow diagram: a drawn frame on the left and the user / system captions beside it.
+interface Props {
+	n: string;
+	title: string;
+}
+const { n, title } = Astro.props;
+const hasSee = Astro.slots.has('see');
+const hasBranch = Astro.slots.has('branch');
+---
+
+<section class="step">
+	<div class="frame"><slot /></div>
+	<div class="notes">
+		<p class="title"><span class="n">{n}</span> {title}</p>
+		{hasSee && <p class="note see"><strong>You see</strong> <slot name="see" /></p>}
+		<p class="note you"><strong>You</strong> <slot name="you" /></p>
+		<p class="note sys"><strong>Spotter</strong> <slot name="system" /></p>
+		{hasBranch && <p class="note branch"><strong>If it goes wrong</strong> <slot name="branch" /></p>}
+	</div>
+</section>
+
+<style>
+	.step {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem 1.25rem;
+		align-items: flex-start;
+		margin: 1.25rem 0;
+		padding-bottom: 1.25rem;
+		border-bottom: 1px solid var(--sl-color-hairline);
+	}
+	.frame {
+		flex: 1 1 26rem;
+		min-width: 0;
+		max-width: 34rem;
+	}
+	.frame :global(svg) {
+		display: block;
+		height: auto;
+		border: 1px solid var(--sl-color-hairline);
+		border-radius: 0.5rem;
+	}
+	.notes {
+		flex: 1 1 13rem;
+		min-width: 0;
+	}
+	.notes p {
+		margin: 0 0 0.6rem;
+		font-size: var(--sl-text-sm);
+		line-height: 1.5;
+	}
+	.title {
+		font-weight: 600;
+		font-size: var(--sl-text-base);
+	}
+	.n {
+		display: inline-block;
+		min-width: 1.5rem;
+		padding: 0 0.4rem;
+		border-radius: 999px;
+		background: var(--sl-color-accent);
+		color: #fff;
+		text-align: center;
+		margin-right: 0.25rem;
+	}
+	.note strong {
+		display: block;
+		font-size: var(--sl-text-xs);
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		color: var(--sl-color-gray-3);
+	}
+	.branch strong {
+		color: var(--sl-color-orange);
+	}
+	.you strong {
+		color: var(--sl-color-accent-high);
+	}
+</style>
