@@ -44,7 +44,7 @@ This file tracks deliberate simplifications and open gaps in the beta. See #15.
 
 ## Detection worker (#8)
 
-- The default model (`yolo11n.pt`, trained on COCO) finds no people in straight-down footage. Straight-down crowds need our DroneCrowd fine-tune, set with `MODEL_PATH`; its weights are not published yet (#79).
+- The default model (`yolo11n.pt`, trained on COCO) finds no people in straight-down footage. Straight-down crowds need our DroneCrowd fine-tune, set with `MODEL_PATH`. `./scripts/fetch_models.sh` downloads its weights from the `models-v1` release.
 - Ultralytics YOLO is AGPL-3.0, so Spotter is too (see `LICENSE`). A closed-source build would need an Ultralytics licence or an Apache-2.0 model such as YOLOX.
 - Frame-outline zones (seeded, and every zone on a replay) still drift when the drone moves. Ground zones need a fresh drone pose (under 3 s old); without one they are not watched, and the worker logs it once per zone.
 - A ground zone is only watched where the camera sees the ground: the part outside the view, above the horizon or beyond 1 km is not. The snapshot outline is projected with the pose at the time of the alert, so edges behind the camera are left out.
@@ -91,6 +91,6 @@ This file tracks deliberate simplifications and open gaps in the beta. See #15.
 - Altitude is metres above the takeoff point, as DJI flies it, not above the ground under the drone or sea level. A station's height depends on where the drone took off.
 - Tasks fly in a straight line to the target. There's no route planning around obstacles, and whether the drone's obstacle avoidance stays on while WildBridge flies it (virtual sticks) hasn't been checked on the Mini 4 Pro.
 - Take-off, landing and return-to-home stay with the pilot; the adapter only flies an airborne drone to a pose.
-- Stations and tasks are API calls only; the dashboard has no controls for them yet.
+- The dashboard can send a drone to a station. Creating stations and cancelling tasks are API calls only.
 - One shared `DRONE_AGENT_KEY` for every adapter. Any adapter with it can report for any registered drone.
 - WildBridge is unmaintained (its successor, Lyrebird, is BUSL-1.1, so not usable in production until 2028); we'd have to maintain a fork ourselves.

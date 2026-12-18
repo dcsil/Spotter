@@ -3,26 +3,115 @@ title: Troubleshooting
 description: What to check when the dashboard, the video, or the alerts look wrong.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+These are the problems we hit while building and testing Spotter, and how to fix them. When Spotter shows a message, in the dashboard or in a component's log, the answer quotes it.
 
-<Aside type="note">Coming soon. This page will grow as testers report what they hit.</Aside>
+## Signing in
 
-## Nothing new in the alert list
+### The dashboard won't let me sign in
 
-The dashboard only shows the one event it was built for, and it only lists alerts that are still undecided. The list polls about every 1.5 seconds. If the API is down for more than about a minute, detections from that gap are not delivered.
+The message under the form tells you which case you're in:
 
-A straight-down view finds no people with the default model — zero per frame, measured across a full clip. Crowds filmed from above need the fine-tuned weights, published as the repo's `models-v1` release; run `./scripts/fetch_models.sh` and set `MODEL_PATH` and `IMGSZ` as in [Setup, step 5](/setup/#step-5--model-weights). Footage at an angle is what the default model was tried on.
+| Message | Cause | Fix |
+|---|---|---|
+| Wrong email or password | Supabase rejected the email and password. | Check them, or reset the password in Supabase. |
+| Supervisor access required | The account exists, but its email isn't a supervisor. | Add the email to `SUPERVISOR_EMAIL` in `.env` (comma-separated for several) and restart the API. |
+| Too many login attempts | Supabase is rate-limiting sign-ins. | Wait a minute and try again. |
+| Supabase authentication is not configured | The API is missing a sign-in setting. | Set `SUPABASE_URL` (an https address), `SUPABASE_PUBLISHABLE_KEY` and `SUPERVISOR_EMAIL` in `.env` and restart the API. |
+| Authentication service unavailable | The API can't reach Supabase. | Check the API machine's internet connection. |
 
-## The map dot is in the wrong place
+### The dashboard sent me back to the sign-in page
+
+Your session expired. The dashboard signs you out as soon as the API stops accepting your session, and it doesn't refresh sessions yet. Sign in again.
+
+## Live video
+
+### The video says "No live video. Waiting for the drone to stream…"
+
+Nothing is streaming to the event's video path yet. Check, in order:
+
+1. MediaMTX is running: `docker compose up -d mediamtx`.
+2. The drone, or the footage simulator, is publishing to `http://<laptop IP>:8889/<drone name>/whip`.
+3. The stream plays on its own: open `http://localhost:8888/<stream path>/index.m3u8` in a browser.
+4. The dashboard points at MediaMTX. `VITE_HLS_URL` defaults to `http://localhost:8888`.
+
+You don't need to reload the page. The dashboard checks every 5 seconds and switches to live video when the stream appears.
+
+### The video says "Live video stalled." or "Live video lost. Reconnecting…"
+
+"Stalled" means the stream is connected but no new frames are arriving, for example when the link from the drone is weak. "Lost" means the player gave up and is checking every 5 seconds for the stream to come back. The live picture always lags the real scene a little, because of how the video reaches the browser.
+
+If it keeps happening with the footage simulator on a Mac:
+
+- Don't use the simulator's `--encoder h264_videotoolbox` option. In our testing it broke the stream the dashboard plays. Leave the default encoder.
+- WebRTC video sent through Docker on a Mac (Docker Desktop or Colima) dropped packets in our testing. Run MediaMTX directly on the Mac instead of in Docker.
+
+### Zones don't appear on the video
+
+Zones are drawn on the video only while it plays live, and only for zones drawn on the satellite map. They also need the drone's position from the last 3 seconds. Check that the "Zones on video" box is ticked.
+
+## Detection and alerts
+
+### No new alerts appear in the list
+
+The dashboard shows only the one event it was built for, and it lists only alerts that are still undecided. It checks for new ones about every 1.5 seconds. If the API is down for more than about a minute, detections from that gap are never delivered.
+
+### The worker doesn't find anyone
+
+The default model (`yolo11n.pt`) finds people in angled footage but not in footage looking straight down. Straight-down crowds need our DroneCrowd fine-tune: run `./scripts/fetch_models.sh`, and a fresh `.env` already points `MODEL_PATH` and `IMGSZ` at it ([Setup, step 5](/setup/#step-5--model-weights)).
+
+### The worker logs "not watching" for a zone
+
+The full message is "zone … has no outline on the video frame and the drone has no fresh pose: not watching". A zone drawn on the satellite map is only watched while the worker has a drone position from the last 3 seconds. Check that the drone adapter is running; it sends the drone's position once a second.
+
+### Alerts arrive without a map position
+
+Look in the worker's log:
+
+- "the drone reports its pose but its model has no field of view": set `DRONE_MODEL` on the drone adapter to a model the API knows (the API's `CAMERA_HFOV_DEG` list).
+- "can't read the drone pose": the worker can't reach the API. Check `CORE_API_URL` and the network.
+
+### The worker stops right after it starts
+
+It stops with a message when the key or the video session is wrong. Check that `WORKER_API_KEY` matches the API's and that `VIDEO_SESSION_ID` exists in the event. Under `scripts/supervise.py` it keeps restarting instead, so read `logs/worker.log` for the message.
+
+### The worker logs "cannot open …, retrying in 2 s"
+
+The stream isn't there yet, or `VIDEO_SOURCE_URL` is wrong. The worker reads RTSP, for example `rtsp://localhost:8554/drone1`. It keeps retrying, so it starts on its own once the stream is up.
+
+### The worker logs "API unreachable" or "API error on attempt"
+
+The worker keeps watching and retries each detection for about a minute. If the API is down longer than that, detections from that time are logged but never reach the dashboard.
+
+### The worker logs "API rejected"
+
+The API refused the detection, and the worker won't retry it. A 422 means the detection doesn't match the schema, or it names an event, drone, video session or zone the API doesn't have. A 413 means the snapshot is over 5 MB.
+
+### The same person set off two alerts
+
+When the tracker loses a person and finds them again, they get a new ID and can alert again. This happens more when the worker is slow or the stream has just reconnected.
+
+## Map
+
+### The map dot is in the wrong place
 
 The ground is assumed flat, at the height of the takeoff point. Take off from the field you are watching. Telemetry arrives about once a second and is not matched frame by frame, so the dot is steady in a hover and loose while the drone flies. A pose older than about 3 seconds is dropped, and that alert has no ground position.
 
 An uploaded site photo with no alignment shows the photo and the border, but no alert dots, until an alignment is added.
 
-## The video says Stalled, or the picture is late
+### The satellite map is blank
 
-The live player lags the real scene. That is expected with HLS. **Stalled** means the player is buffering, not that the event is over. With no stream at all, the dashboard shows a status message rather than a clip. After the stream comes back, give it a few seconds.
+The map loads Esri satellite imagery from the internet, so the dashboard needs a connection.
 
-## Sign-in failed or the session died
+## Drone adapter
 
-Only the supervisor emails configured for the venue can use the supervisor actions. The login does not refresh itself. Sign in again when it expires.
+### The adapter can't register the drone
+
+"Missing drone agent key" or "Invalid drone agent key" means `DRONE_AGENT_KEY` on the adapter doesn't match the API's.
+
+### The adapter says WildBridge's settings don't match
+
+The adapter can't change where WildBridge sends video. Set the drone name and the WHIP server in the WildBridge app by hand.
+
+### The drone won't fly to a station
+
+The adapter only moves a drone that is already in the air; take-off and landing stay with the pilot. It also refuses targets above the altitude limit or more than 500 m from the home point, and gives up if the drone doesn't arrive in time.
