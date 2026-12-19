@@ -106,6 +106,7 @@ def test_list_and_filter_incidents(api, auth, session):
     assert only["id"] == str(new.id)
     assert only["zone_name"] == "Restricted Area"
     assert only["has_snapshot"] is False
+    assert only["has_crop"] is False
 
 
 def test_filter_incidents_by_event(api, auth, session):
@@ -132,6 +133,21 @@ def test_snapshot(api, auth, session):
     assert api.get(f"/v1/incidents/{without.id}/snapshot", headers=auth).status_code == 404
     assert api.get(f"/v1/incidents/{gone.id}/snapshot", headers=auth).status_code == 404
     assert api.get(f"/v1/incidents/{with_snapshot.id}/snapshot").status_code == 401
+
+
+def test_crop(api, auth, session):
+    api.store.put_snapshot("snapshots/evt_demo1/drone1/det_1-crop.jpg", b"\xff\xd8crop")
+    with_crop = add_incident(session, crop_ref="snapshots/evt_demo1/drone1/det_1-crop.jpg")
+    without = add_incident(session)
+    gone = add_incident(session, crop_ref="snapshots/evt_demo1/drone1/missing-crop.jpg")
+
+    r = api.get(f"/v1/incidents/{with_crop.id}/crop", headers=auth)
+    assert r.status_code == 200 and r.content == b"\xff\xd8crop"
+    assert r.headers["content-type"] == "image/jpeg"
+    assert api.get(f"/v1/incidents/{with_crop.id}", headers=auth).json()["has_crop"] is True
+    assert api.get(f"/v1/incidents/{without.id}/crop", headers=auth).status_code == 404
+    assert api.get(f"/v1/incidents/{gone.id}/crop", headers=auth).status_code == 404
+    assert api.get(f"/v1/incidents/{with_crop.id}/crop").status_code == 401
 
 
 @pytest.mark.parametrize("limit", [0, -5, 201])

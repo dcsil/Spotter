@@ -46,6 +46,7 @@ All need the bearer token.
 | `GET /v1/incidents` | Lists alerts. Filter with `event_id`, `status` (`new`, `dispatched` or `dismissed`) and `limit`. |
 | `GET /v1/incidents/{incident_id}` | One alert, with its latest people count and map position. |
 | `GET /v1/incidents/{incident_id}/snapshot` | The alert's snapshot, as a JPEG. |
+| `GET /v1/incidents/{incident_id}/crop` | The close-up of the person, as a JPEG. |
 | `POST /v1/incidents/{incident_id}/seen` | Records that a supervisor opened the alert. |
 | `POST /v1/incidents/{incident_id}/dispatch` | Confirms the alert (the dashboard's Confirm button). |
 | `POST /v1/incidents/{incident_id}/dismiss` | Dismisses it, with an optional `reason` of up to 500 characters. |
@@ -70,10 +71,11 @@ All need `X-Worker-Key`.
 | `GET /v1/worker/video-sessions/{video_session_id}/pose` | The drone's latest position, how old it is (`age_s`) and its camera's field of view. |
 | `POST /v1/detections` | Reports an alert. See below. |
 
-`POST /v1/detections` takes a multipart form with two fields:
+`POST /v1/detections` takes a multipart form with these fields:
 
 - `detection`: the detection as JSON, using the detection event schema (versions 1.0, 1.1 or 1.2; 1.2 adds the alert's latitude and longitude).
 - `snapshot` (optional): a JPEG of the frame, up to 5 MB.
+- `crop` (optional): a JPEG close-up of the person from that same frame, up to 5 MB.
 
 It returns 201 when the detection opens a new incident, and 200 when it joins an existing one or the same `detection_id` was already received. Workers resend with the same `detection_id`, so a retry never creates a second alert. Breach alerts for the same person in the same zone within 60 seconds join one incident; crowding alerts join by zone. A detection that names an unknown event, drone, video session or zone returns 422, and a snapshot over 5 MB returns 413.
 

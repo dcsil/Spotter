@@ -4,6 +4,7 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
+import cv2
 import httpx
 import jsonschema
 import numpy as np
@@ -12,7 +13,7 @@ import pytest
 from tests.conftest import fake_api
 from worker import publisher
 from worker.breach import Breach, Track, Zone
-from worker.publisher import RETRY_DELAYS_S, Sender, build_event, encode_snapshot, send
+from worker.publisher import RETRY_DELAYS_S, Sender, build_event, crop_window, encode_crop, encode_snapshot, send
 
 SCHEMA = json.loads((Path(__file__).resolve().parents[2] / "contracts" / "detection-event.v1.schema.json").read_text())
 BREACH = Breach(Zone("zone_restricted_1", [[0, 0], [1, 0], [1, 1]]), Track(7, (10.0, 20.0, 30.0, 90.0), 0.87654))
@@ -39,6 +40,56 @@ def test_event_matches_api_contract(media_time_s):
 
 def test_snapshot_is_a_jpeg():
     assert encode_snapshot(np.zeros((100, 100, 3), dtype=np.uint8), BREACH).startswith(b"\xff\xd8")
+
+
+def test_crop_is_the_padded_person_scaled_to_200px():
+    image = np.zeros((400, 400, 3), np.uint8)
+    image[100:180, 100:140] = (0, 0, 255)
+    image[:10, :10] = (0, 255, 0)
+    breach = Breach(BREACH.zone, Track(1, (100.0, 100.0, 140.0, 180.0), 0.9))
+    # Longer side is 80, so padding is 40. The window is clamped to the frame.
+    assert crop_window(breach.track.box, 400, 400) == (60, 60, 180, 220)
+    jpeg = encode_crop(image, breach)
+    assert jpeg.startswith(b"\xff\xd8")
+    decoded = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
+    assert min(decoded.shape[:2]) >= 200
+    cy, cx = decoded.shape[0] // 2, decoded.shape[1] // 2
+    assert decoded[cy, cx, 2] > 200 and decoded[cy, cx, 1] < 40
+
+
+def test_crop_clamps_to_the_frame_edge():
+    assert crop_window((0.0, 0.0, 10.0, 10.0), 50, 50) == (0, 0, 15, 15)
+    image = np.zeros((50, 50, 3), np.uint8)
+    image[:10, :10] = (255, 0, 0)
+    breach = Breach(BREACH.zone, Track(1, (0.0, 0.0, 10.0, 10.0), 0.9))
+    decoded = cv2.imdecode(np.frombuffer(encode_crop(image, breach), np.uint8), cv2.IMREAD_COLOR)
+    assert min(decoded.shape[:2]) >= 200
+
+
+def test_crop_skips_a_degenerate_box():
+    breach = Breach(BREACH.zone, Track(1, (10.0, 10.0, 10.0, 40.0), 0.9))
+    assert encode_crop(np.zeros((40, 40, 3), np.uint8), breach) is None
+
+
+def test_crowding_crop_uses_the_clearer_person():
+    from worker.crowd import Crowding
+
+    image = np.zeros((200, 400, 3), np.uint8)
+    image[20:60, 20:60] = (0, 0, 255)
+    image[20:60, 220:260] = (255, 0, 0)
+    faint = Track(1, (20.0, 20.0, 60.0, 60.0), 0.2)
+    clear = Track(2, (220.0, 20.0, 260.0, 60.0), 0.9)
+    jpeg = encode_crop(image, Crowding(BREACH.zone, 2, [faint, clear]))
+    decoded = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
+    cy, cx = decoded.shape[0] // 2, decoded.shape[1] // 2
+    assert decoded[cy, cx, 0] > 200 and decoded[cy, cx, 2] < 40
+
+
+def test_send_posts_the_crop_beside_the_snapshot():
+    api, requests = fake_api(201)
+    assert send(api, EVENT, b"\xff\xd8frame", b"\xff\xd8crop") is True
+    assert b"\xff\xd8frame" in requests[0].content and b"\xff\xd8crop" in requests[0].content
+    assert b'name="crop"' in requests[0].content
 
 
 def test_send_posts_event_and_snapshot_with_worker_key():
@@ -81,7 +132,7 @@ def test_sender_sends_everything_before_close_returns(tmp_path):
 def test_sender_survives_unexpected_errors(monkeypatch):
     sent = []
 
-    def flaky(api, event, jpeg):
+    def flaky(api, event, jpeg, crop=None):
         if event["detection_id"] == "a":
             raise RuntimeError("boom")
         sent.append(event["detection_id"])

@@ -185,26 +185,28 @@ export default function Dashboard({ token }: { token: string }) {
                   </Button>
                 </div>
               </div>
-              <div id="alerts-panel" role="region" aria-labelledby="alerts-heading" className="flex min-h-0 flex-1 flex-col">
+              <div id="alerts-panel" role="region" aria-labelledby="alerts-heading" className="flex min-h-0 flex-1 flex-col gap-3">
                 {selected ? (
-                  // Not keyed by the alert, so the map keeps its zoom when another pin is picked.
-                  <ScrollArea className="min-h-0 flex-1">
-                    <div className="alert-detail pr-2.5">
-                      <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setSelectedId(null)}>
-                        All alerts
-                      </Button>
-                      <IncidentDetail key={`detail-${selected.id}`} token={token} incident={selected} event={event} />
-                      <EventMapPanel
-                        token={token}
-                        event={event}
-                        drones={drones}
-                        incidents={incidents}
-                        selectedId={selected.id}
-                        onSelect={setSelectedId}
-                      />
-                      <DecisionControls key={`decide-${selected.id}`} token={token} incidentId={selected.id} onDone={refresh} />
-                    </div>
-                  </ScrollArea>
+                  <>
+                    {/* Not keyed by the alert, so the map keeps its zoom when another pin is picked. */}
+                    <ScrollArea className="min-h-0 flex-1">
+                      <div className="alert-detail pr-2.5">
+                        <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setSelectedId(null)}>
+                          All alerts
+                        </Button>
+                        <IncidentDetail key={`detail-${selected.id}`} token={token} incident={selected} event={event} />
+                        <EventMapPanel
+                          token={token}
+                          event={event}
+                          drones={drones}
+                          incidents={incidents}
+                          selectedId={selected.id}
+                          onSelect={setSelectedId}
+                        />
+                      </div>
+                    </ScrollArea>
+                    <DecisionControls key={`decide-${selected.id}`} token={token} incidentId={selected.id} onDone={refresh} />
+                  </>
                 ) : (
                   <IncidentList
                     incidents={incidents}

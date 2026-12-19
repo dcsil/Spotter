@@ -10,7 +10,7 @@ import cv2
 import httpx
 import numpy as np
 
-from worker.breach import Breach, Zone
+from worker.breach import Breach, Track, Zone
 from worker.crowd import Crowding
 
 log = logging.getLogger(__name__)
@@ -138,9 +138,63 @@ def encode_snapshot(image: np.ndarray, breach: Breach | Crowding, seen=None) -> 
     return jpeg.tobytes() if ok else None
 
 
-def send(api: httpx.Client, event: dict, jpeg: bytes | None) -> bool:
+# Opened from the alert. A person at 77 m is only a few dozen pixels, so the crop is scaled up.
+MIN_CROP_PX = 200
+# Context around the box, as a fraction of its longer side.
+CROP_PAD = 0.5
+
+
+def _person(alert: Breach | Crowding) -> Track | None:
+    """The one person this close-up is of. A crowd has several; the clearest box wins."""
+    if isinstance(alert, Crowding):
+        return max(alert.people, key=lambda t: t.confidence) if alert.people else None
+    return alert.track
+
+
+def crop_window(box: tuple[float, float, float, float], width: int, height: int) -> tuple[int, int, int, int] | None:
+    """Box plus padding, clamped to the frame. None when the box has no area."""
+    x1, y1, x2, y2 = box
+    bw, bh = x2 - x1, y2 - y1
+    if bw < 1 or bh < 1 or width < 1 or height < 1:
+        return None
+    pad = CROP_PAD * max(bw, bh)
+    left = max(0, int(np.floor(x1 - pad)))
+    top = max(0, int(np.floor(y1 - pad)))
+    right = min(width, int(np.ceil(x2 + pad)))
+    bottom = min(height, int(np.ceil(y2 + pad)))
+    if right - left < 1 or bottom - top < 1:
+        return None
+    return left, top, right, bottom
+
+
+def encode_crop(image: np.ndarray, alert: Breach | Crowding) -> bytes | None:
+    """Close-up of the person from the raw frame, shorter side at least 200 px. No drawn box."""
+    person = _person(alert)
+    if person is None:
+        return None
+    height, width = image.shape[:2]
+    window = crop_window(person.box, width, height)
+    if window is None:
+        return None
+    left, top, right, bottom = window
+    crop = image[top:bottom, left:right]
+    ch, cw = crop.shape[:2]
+    short = min(ch, cw)
+    if short < MIN_CROP_PX:
+        scale = MIN_CROP_PX / short
+        crop = cv2.resize(crop, (max(1, round(cw * scale)), max(1, round(ch * scale))), interpolation=cv2.INTER_CUBIC)
+    ok, jpeg = cv2.imencode(".jpg", crop, [cv2.IMWRITE_JPEG_QUALITY, 90])
+    return jpeg.tobytes() if ok else None
+
+
+def send(api: httpx.Client, event: dict, jpeg: bytes | None, crop: bytes | None = None) -> bool:
     """Same detection_id on every attempt, so the API drops duplicates."""
-    files = {"snapshot": ("frame.jpg", jpeg, "image/jpeg")} if jpeg else None
+    files = {}
+    if jpeg:
+        files["snapshot"] = ("frame.jpg", jpeg, "image/jpeg")
+    if crop:
+        files["crop"] = ("crop.jpg", crop, "image/jpeg")
+    files = files or None
     for attempt, delay in enumerate((*RETRY_DELAYS_S, 0), start=1):
         try:
             api.post("/v1/detections", data={"detection": json.dumps(event)}, files=files).raise_for_status()
@@ -162,12 +216,12 @@ class Sender:
     def __init__(self, api: httpx.Client, alert_log: str = "") -> None:
         self.api = api
         self.alert_file = open(alert_log, "a") if alert_log else None  # noqa: SIM115
-        self.pending: queue.Queue[tuple[dict, bytes | None] | None] = queue.Queue()
+        self.pending: queue.Queue[tuple[dict, bytes | None, bytes | None] | None] = queue.Queue()
         self.thread = threading.Thread(target=self._run, name="sender", daemon=True)
         self.thread.start()
 
-    def submit(self, event: dict, jpeg: bytes | None) -> None:
-        self.pending.put((event, jpeg))
+    def submit(self, event: dict, jpeg: bytes | None, crop: bytes | None = None) -> None:
+        self.pending.put((event, jpeg, crop))
 
     def close(self, timeout_s: float | None = None) -> None:
         """Send everything queued, then stop. Gives up after timeout_s."""
@@ -180,9 +234,9 @@ class Sender:
 
     def _run(self) -> None:
         while (item := self.pending.get()) is not None:
-            event, jpeg = item
+            event, jpeg, crop = item
             try:
-                self._record(event, send(self.api, event, jpeg))
+                self._record(event, send(self.api, event, jpeg, crop))
             except Exception:
                 # Never let one bad detection stop all later ones.
                 log.exception("sending %s failed", event["detection_id"])

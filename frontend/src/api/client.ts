@@ -157,3 +157,7 @@ export async function getMapImageBlob(
 export async function getSnapshotBlob(token: string, id: string) {
   return (await request(`/v1/incidents/${id}/snapshot`, { token })).blob();
 }
+
+export async function getCropBlob(token: string, id: string) {
+  return (await request(`/v1/incidents/${id}/crop`, { token })).blob();
+}

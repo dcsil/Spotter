@@ -89,6 +89,8 @@ class Incident(SQLModel, table=True):
     dismiss_reason: str | None = Field(default=None, max_length=500)
     # Object-storage key of the snapshot shown with the alert.
     evidence_ref: str | None = Field(default=None, max_length=512)
+    # Close-up of the person, from the same frame as evidence_ref. Null on older alerts.
+    crop_ref: str | None = Field(default=None, max_length=512)
     detection_count: int = Field(default=1)
 
 
@@ -123,5 +125,6 @@ class Detection(SQLModel, table=True):
     # Position in the source file; lets the eval harness (#12) match alerts to labeled windows.
     media_time_s: float | None = None
     evidence_ref: str | None = Field(default=None, max_length=512)
+    crop_ref: str | None = Field(default=None, max_length=512)
     # Full payload as received, for audit and schema evolution.
     payload: dict[str, Any] = Field(sa_type=JSONType)

@@ -46,7 +46,7 @@ The full eval (every labelled clip, scoring, results file) is one command from t
 - Feet inside a zone for 3 processed frames in a row is a breach. Leaving the zone resets the count.
 - The same person in the same zone alerts at most every 30 s. The API folds repeats within 60 s into the same incident, so someone who stays in the zone is one incident with a growing count.
 - Tracking uses `worker/bytetrack.yaml`, tuned so a person keeps the same ID more often (about half the ID switches of the default on our clips).
-- Snapshots show the zone outline (for a ground zone, projected into the frame with the pose at that moment) and the person's box. No face crops or identity features.
+- Snapshots show the zone outline (for a ground zone, projected into the frame with the pose at that moment) and the person's box. Each alert also sends a close-up: the box plus padding, scaled so the shorter side is at least 200 px, cut from the raw frame before those lines are drawn. A crowd uses the clearest person. Nothing here is an identity feature.
 
 ## When things go wrong
 

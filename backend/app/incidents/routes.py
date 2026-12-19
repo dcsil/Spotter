@@ -36,6 +36,7 @@ class IncidentOut(BaseModel):
     geo_point: GeoPoint | None = Field(description="Latest position on the ground, from the drone's pose")
     status: IncidentStatus
     has_snapshot: bool
+    has_crop: bool
     detection_count: int
     first_captured_at: datetime
     last_captured_at: datetime
@@ -54,6 +55,7 @@ def to_out(incident: Incident, zone: EventZone) -> IncidentOut:
         map_point=None if incident.map_x is None else (incident.map_x, incident.map_y),
         geo_point=None if incident.latitude is None else GeoPoint.model_validate(incident, from_attributes=True),
         has_snapshot=incident.evidence_ref is not None,
+        has_crop=incident.crop_ref is not None,
     )
 
 
@@ -96,6 +98,20 @@ def get_snapshot(
         data, content_type = store.get_snapshot(incident.evidence_ref)
     except SnapshotNotFound:
         raise HTTPException(404, "Snapshot missing from storage") from None
+    return Response(data, media_type=content_type, headers={"Cache-Control": "private, max-age=3600"})
+
+
+@router.get("/{incident_id}/crop", response_class=Response, responses={200: {"content": {"image/jpeg": {}}}})
+def get_crop(
+    incident_id: uuid.UUID, session: SessionDep, store: Annotated[SnapshotStore, Depends(snapshot_store)]
+) -> Response:
+    incident = get_or_404(session, incident_id)
+    if incident.crop_ref is None:
+        raise HTTPException(404, "No close-up for this incident")
+    try:
+        data, content_type = store.get_snapshot(incident.crop_ref)
+    except SnapshotNotFound:
+        raise HTTPException(404, "Close-up missing from storage") from None
     return Response(data, media_type=content_type, headers={"Cache-Control": "private, max-age=3600"})
 
 
