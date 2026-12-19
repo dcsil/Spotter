@@ -48,9 +48,9 @@ Spotter verifies logins against a Supabase project. You need your own (free tier
 2. In **Authentication → Users**, click **Add user** → **Create new user**. Enter the email and password you want to sign into the dashboard with, and enable **Auto Confirm User**.
    - **Expected:** the user appears in the list with "Confirmed" status.
    - **If creation fails with "email already exists":** you already made one — use it.
-3. In **Project Settings → API Keys** (or **Settings → API**), copy:
-   - **Project URL** → `SUPABASE_URL` in `.env`
-   - **Publishable key** → `SUPABASE_PUBLISHABLE_KEY` in `.env`
+3. Copy two values into `.env`:
+   - **Project URL** → `SUPABASE_URL`. It's under **Integrations → Data API** as the API URL: copy it without the `/rest/v1/` at the end, so it looks like `https://<your-project-ref>.supabase.co`.
+   - **Publishable key** → `SUPABASE_PUBLISHABLE_KEY`. It's under **Project Settings → API Keys**.
    - `SUPABASE_JWKS_URL` is `https://<your-project-ref>.supabase.co/auth/v1/.well-known/jwks.json` (same host as the project URL).
 4. Set `SUPERVISOR_EMAIL` in `.env` to the email from step 2. Several operators: comma-separate them.
 5. Save `.env`. Double-check there is exactly one `SUPABASE_URL` line.
