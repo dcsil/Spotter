@@ -5,14 +5,14 @@ description: What Spotter is, who it is for, and the shortest path to your first
 
 Spotter watches drone video for people standing in closed zones and for zones that hold too many people. When it finds one, it saves an alert with a snapshot and a pin on the map. A supervisor reads the alert on the dashboard and confirms or dismisses it.
 
-It is for the supervisor of a venue or event, someone who has to decide whether to send help. You need an account from whoever runs the event. The beta has no public signup.
+It is for the supervisor of a venue or event, someone who has to decide whether to send help. In the beta you run Spotter yourself and create your own supervisor account during [Setup](/setup/#step-2--sign-in-supabase), in a free Supabase project.
 
 ## The shortest path to a first alert
 
 1. Finish [Setup](/setup/). It takes about 30 minutes plus downloads and ends with the dashboard open and a simulated drone flying real footage.
 2. Follow the [Tutorial](/tutorial/). It draws a zone, sends the drone and waits for the first breach.
 3. Sign in to the dashboard with your supervisor email and password.
-4. Wait for an alert. The **Alerts** box opens by itself when one arrives. The list refreshes about every 1.5 seconds. The dashboard serves one event, so there is no menu of past events.
+4. Wait for an alert. The **Alerts** button pulses red when one arrives. Open it to see the list. The list refreshes about every 1.5 seconds. The dashboard serves one event, so there is no menu of past events.
 5. Select the alert. Read the zone name, the confidence and the time, and look at the snapshot.
 6. Check the map pin. It is right while the camera is near the view used to place it. Otherwise the pin falls back to the zone's own marker.
 7. Choose **Confirm** or **Dismiss**. A dismiss can include a short reason. When the decision is saved, the alert leaves the new list.
