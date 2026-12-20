@@ -35,3 +35,13 @@ The [contributing guide](https://github.com/dcsil/Spotter/blob/main/CONTRIBUTING
 - If you find something the beta can't do yet, add it to the limitations.
 
 Everyone taking part follows our [Code of Conduct](https://github.com/dcsil/Spotter/blob/main/CODE_OF_CONDUCT.md). Spotter is licensed under the [GNU Affero General Public License v3.0](https://github.com/dcsil/Spotter/blob/main/LICENSE), and contributions are licensed the same way.
+
+## An issue from outside the team
+
+An outside tester used the bug report form after trying the beta site, and we took it from report to fix:
+
+| | |
+|---|---|
+| The issue | [#94: "Book a Demo" button doesn't do anything](https://github.com/dcsil/Spotter/issues/94). Both buttons on the home page only scrolled to a section with no way to book. |
+| Our reply | [Reproduced and accepted](https://github.com/dcsil/Spotter/issues/94#issuecomment-7879413226) the same day, inside the 2-business-day promise, with an area label. |
+| Decision | Resolved. [#95](https://github.com/dcsil/Spotter/pull/95) points the buttons at the promo and tutorial videos, with a link to ask for a walkthrough. [Closed once it was live](https://github.com/dcsil/Spotter/issues/94#issuecomment-7896270950). |
